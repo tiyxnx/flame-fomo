@@ -89,7 +89,7 @@ export function getGoogleCalendarUrl(event: EventItem): string {
     '',
     typeof window !== 'undefined'
       ? `Added via FLAME For You Campus Planner (${window.location.origin})`
-      : 'Added via FLAME For You Campus Planner (https://flame-for-you.vercel.app)'
+      : 'Added via FLAME For You Campus Planner (https://flameforyou.vercel.app)'
   ].filter(Boolean).join('\n');
 
   const details = encodeURIComponent(detailsText);
