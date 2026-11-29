@@ -87,7 +87,9 @@ export function getGoogleCalendarUrl(event: EventItem): string {
     event.registration_link ? `Registration / RSVP: ${event.registration_link}` : '',
     event.requirements_eligibility ? `Eligibility: ${event.requirements_eligibility}` : '',
     '',
-    'Added via FLAME For You Campus Planner (https://flamefomo-jade.vercel.app)'
+    typeof window !== 'undefined'
+      ? `Added via FLAME For You Campus Planner (${window.location.origin})`
+      : 'Added via FLAME For You Campus Planner (https://flame-for-you.vercel.app)'
   ].filter(Boolean).join('\n');
 
   const details = encodeURIComponent(detailsText);
