@@ -1,7 +1,7 @@
 -- ==============================================================================
--- FLAME FOMO: SUPABASE DATABASE SETUP SCRIPT
+-- FLAME FOR YOU: SUPABASE DATABASE SETUP SCRIPT
 -- ==============================================================================
--- This script sets up the two main tables for FLAME FOMO:
+-- This script sets up the two main tables for FLAME For You:
 -- 1. "profiles" - Stores student profile data, cohort, interests, timetable & saved events
 -- 2. "events"   - Stores campus events, locations, deadlines, and registration links
 -- ==============================================================================

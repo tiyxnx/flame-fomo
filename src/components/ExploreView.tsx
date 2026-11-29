@@ -286,7 +286,7 @@ export const ExploreView: React.FC = () => {
           </h2>
           <p className="text-xs sm:text-sm text-neutral-400 font-sans-ui mt-0.5">
             {viewMyEventsOnly
-              ? `You have posted ${userSubmittedEvents.length} ${userSubmittedEvents.length === 1 ? 'event' : 'events'} on FLAME FOMO. Edit or delete them anytime.`
+              ? `You have posted ${userSubmittedEvents.length} ${userSubmittedEvents.length === 1 ? 'event' : 'events'} on FLAME For You. Edit or delete them anytime.`
               : 'Browse and filter all events happening at FLAME.'}
           </p>
         </div>

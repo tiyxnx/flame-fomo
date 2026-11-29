@@ -136,7 +136,7 @@ export const SiteFeedbackWidget: React.FC = () => {
                 </span>
                 <div>
                   <span className="text-[10px] font-mono uppercase tracking-widest text-rose-400 font-bold">
-                    FLAME FOMO Campus Lab
+                    FLAME For You Campus Lab
                   </span>
                   <h3 className="font-editorial text-lg font-bold text-white leading-tight">
                     Website Feedback
@@ -162,7 +162,7 @@ export const SiteFeedbackWidget: React.FC = () => {
                     Thank you! 💌
                   </h4>
                   <p className="text-xs text-emerald-300">
-                    Your feedback has been received. Thanks for helping make FLAME FOMO better!
+                    Your feedback has been received. Thanks for helping make FLAME For You better!
                   </p>
                 </div>
               ) : (
@@ -230,7 +230,7 @@ export const SiteFeedbackWidget: React.FC = () => {
                   {/* Rating Satisfaction */}
                   <div className="p-3 bg-white/5 border border-white/5 rounded-xl text-center">
                     <label className="block text-xs font-bold text-neutral-300 mb-1">
-                      Rate your experience using FLAME FOMO:
+                      Rate your experience using FLAME For You:
                     </label>
                     <div className="flex items-center justify-center gap-1 my-1.5">
                       {[1, 2, 3, 4, 5].map((star) => {

@@ -31,7 +31,7 @@ const exo2 = Exo_2({
 });
 
 export const metadata: Metadata = {
-  title: 'FLAME FOMO | Campus Event Discovery & Planner',
+  title: 'FLAME For You | Campus Event Discovery & Planner',
   description: 'A tactile, scrapbook-inspired mobile-first campus discovery and scheduling planner for FLAME University.',
   icons: {
     icon: [

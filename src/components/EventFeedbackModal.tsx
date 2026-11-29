@@ -36,7 +36,7 @@ const RATING_DESCRIPTIONS: Record<number, string> = {
   2: 'It Was Okay 😐',
   3: 'Good Campus Event 🙂',
   4: 'Really Loved It! 😊',
-  5: 'Absolute Peak FOMO! 🔥'
+  5: 'Absolute Peak Excitement! 🔥'
 };
 
 export const EventFeedbackModal: React.FC = () => {

@@ -67,7 +67,7 @@ export const AuthModal: React.FC = () => {
           <div className="inline-flex items-center justify-center h-14 w-auto mb-3">
             <img 
               src="/brand-logo.png" 
-              alt="FLAME FOMO Logo" 
+              alt="FLAME For You Logo" 
               className="h-14 w-auto object-contain filter drop-shadow-[0_2px_12px_rgba(255,45,85,0.45)]"
             />
           </div>

@@ -87,7 +87,7 @@ export function getGoogleCalendarUrl(event: EventItem): string {
     event.registration_link ? `Registration / RSVP: ${event.registration_link}` : '',
     event.requirements_eligibility ? `Eligibility: ${event.requirements_eligibility}` : '',
     '',
-    'Added via FLAME FOMO Campus Planner (https://flamefomo-jade.vercel.app)'
+    'Added via FLAME For You Campus Planner (https://flamefomo-jade.vercel.app)'
   ].filter(Boolean).join('\n');
 
   const details = encodeURIComponent(detailsText);
@@ -102,10 +102,10 @@ export function generateIcsSchedule(events: EventItem[], classes: ClassScheduleI
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//FLAME FOMO//Campus Event Planner//EN',
+    'PRODID:-//FLAME For You//Campus Event Planner//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    'X-WR-CALNAME:FLAME FOMO Campus Schedule',
+    'X-WR-CALNAME:FLAME For You Campus Schedule',
     'X-WR-TIMEZONE:Asia/Kolkata',
   ];
 
@@ -114,7 +114,7 @@ export function generateIcsSchedule(events: EventItem[], classes: ClassScheduleI
     const { start, end } = parseEventDateTimeRange(event.date, event.time_start_end);
     const startIso = formatToGoogleUtcIso(start);
     const endIso = formatToGoogleUtcIso(end);
-    const uid = `flame-fomo-${event.id}-${start.getTime()}@flame.edu.in`;
+    const uid = `flame-for-you-${event.id}-${start.getTime()}@flame.edu.in`;
 
     const summary = event.event_name.replace(/[,;]/g, ' ');
     const location = `${event.venue_zone}${event.room_specific ? ' - ' + event.room_specific : ''}, FLAME University`.replace(/[,;]/g, ' ');

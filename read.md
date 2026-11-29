@@ -1,12 +1,12 @@
-# **SYSTEM PROMPT & BUILD SPECIFICATION: FLAME FOMO**
+# **SYSTEM PROMPT & BUILD SPECIFICATION: FLAME FOR YOU**
 
 ## **1\. Product Vision & Architecture**
 
-**FLAME FOMO** is a mobile-first campus discovery and scheduling web application for FLAME University. It centralizes fragmented event information into an actionable, tactile digital planner.
+**FLAME For You** is a mobile-first campus discovery and scheduling web application for FLAME University. It centralizes fragmented event information into an actionable, tactile digital planner.
 
 * **Guest Users (Unauthenticated):** Can freely browse the Home page, Explore page, and view detailed event cards.  
   * **FLAME Students (Authenticated):** Must sign in using FLAME University email IDs strictly. Unlocks the ability to create events, save events, manage "My Plan," edit profiles, and use the Campus Map.  
-> * **Global Navigation:** Persistent top header containing the FLAME FOMO logo, Home, Explore, My Plan, Campus Map, a Notification Bell (deadline awareness), and the User Profile avatar. *Note: "My Plan" and "Campus Map" require authentication; clicking them as a guest triggers the Sign-In modal.*  
+> * **Global Navigation:** Persistent top header containing the FLAME For You logo, Home, Explore, My Plan, Campus Map, a Notification Bell (deadline awareness), and the User Profile avatar. *Note: "My Plan" and "Campus Map" require authentication; clicking them as a guest triggers the Sign-In modal.*  
 > * **Global Action:** A Floating Action Button (FAB) anchored at the bottom-right for Event Creation. **This is hidden for Guest Users** and only visible after authentication.
 
 ## **2\. Tech Stack & Asset Guidelines**

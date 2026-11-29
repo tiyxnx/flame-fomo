@@ -193,7 +193,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isMandatory = 
             <div className="text-center py-2">
               <span className="font-handwritten text-xl text-[#ff2d55]">welcome to campus</span>
               <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-white mt-1">
-                Welcome to FLAME FOMO
+                Welcome to FLAME For You
               </h2>
               <p className="text-xs sm:text-sm text-[#9d93a8] max-w-md mx-auto mt-1">
                 Your tactile digital bulletin board and personalized event planner for FLAME University life.

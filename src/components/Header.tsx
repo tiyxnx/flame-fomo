@@ -67,7 +67,7 @@ export const Header: React.FC = () => {
             <div className="relative flex items-center justify-center">
               <img 
                 src="/brand-logo.png" 
-                alt="FLAME FOMO Logo" 
+                alt="FLAME For You Logo" 
                 className="h-11 sm:h-12 w-auto object-contain group-hover:scale-105 transition-transform duration-200"
               />
             </div>
@@ -75,7 +75,7 @@ export const Header: React.FC = () => {
             <div className="flex flex-col justify-center">
               <div className="font-editorial text-2xl sm:text-[27px] font-black tracking-tight leading-none text-white flex items-center gap-1.5">
                 <span>FLAME</span>
-                <span className="inline-block italic bg-gradient-to-r from-[#ff2453] via-[#ff543c] to-[#ffaa20] bg-clip-text text-transparent pr-2.5 sm:pr-3">FOMO</span>
+                <span className="inline-block italic bg-gradient-to-r from-[#ff2453] via-[#ff543c] to-[#ffaa20] bg-clip-text text-transparent pr-2.5 sm:pr-3">FOR YOU</span>
               </div>
             </div>
           </div>
@@ -171,7 +171,7 @@ export const Header: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <span className="font-editorial text-base font-bold text-white">Deadline Radar</span>
                       <span className="text-[10px] px-2 py-0.5 bg-[#ff2d55]/20 text-[#ff4d6d] font-semibold rounded-full border border-[#ff2d55]/30">
-                        FOMO Alerts
+                        Urgent Alerts
                       </span>
                     </div>
                     <span className="text-xs text-rose-300/80 font-handwritten">stay ahead</span>

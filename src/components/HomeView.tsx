@@ -120,7 +120,7 @@ export const HomeView: React.FC = () => {
               </div>
               <div className="overflow-visible">
                 <h1 className="font-display-hero text-4xl sm:text-6xl bg-gradient-to-r from-[#ff2252] via-[#ff436b] to-[#ff758f] bg-clip-text text-transparent leading-none pr-4">
-                  FOMO
+                  FOR YOU
                 </h1>
               </div>
             </div>

@@ -59,7 +59,7 @@ async function fetchWithTimeout(url: string, timeoutMs = 8000): Promise<string> 
     const res = await fetch(url, {
       signal: controller.signal,
       headers: {
-        'User-Agent': 'Mozilla/5.0 (LifeAtFLAME Sync; FLAME FOMO Campus Intelligence)',
+        'User-Agent': 'Mozilla/5.0 (LifeAtFLAME Sync; FLAME For You Campus Intelligence)',
         'Accept': 'text/html,application/json,*/*'
       },
       next: { revalidate: 300 } // Next.js cache 5 mins
