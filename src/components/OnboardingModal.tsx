@@ -28,6 +28,7 @@ import {
   X
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { GoogleCalendarImportBox } from './GoogleCalendarImportBox';
 
 interface OnboardingModalProps {
   isMandatory?: boolean;
@@ -71,7 +72,10 @@ const OnboardingModalForm: React.FC<OnboardingModalFormProps> = ({
   closeOnboarding,
   updateProfile,
 }) => {
-  const [step, setStep] = useState<number>(1);
+  const { pendingCalendarImportCandidates } = useApp();
+  const [manualStep, setManualStep] = useState<number | null>(null);
+  const step = manualStep ?? (pendingCalendarImportCandidates && pendingCalendarImportCandidates.length > 0 ? 4 : 1);
+  const setStep = (nextStep: number) => setManualStep(nextStep);
   const [academicYear, setAcademicYear] = useState<AcademicYear>(user.academic_year || 'UG2');
   const [preferences, setPreferences] = useState<EventCategory[]>(
     user.category_preferences || []
@@ -484,6 +488,28 @@ const OnboardingModalForm: React.FC<OnboardingModalFormProps> = ({
               ))}
             </div>
             )}
+
+            {/* Sync / Import from Google Calendar or .ics */}
+            <GoogleCalendarImportBox
+              existingClasses={timetable}
+              returnTab="home"
+              onBeforeOAuthRedirect={() => {
+                updateProfile({
+                  academic_year: academicYear,
+                  category_preferences: preferences,
+                  academic_timetable: timetable,
+                });
+              }}
+              onImportClasses={(merged) => {
+                setStep(4);
+                setTimetable(merged);
+                updateProfile({
+                  academic_year: academicYear,
+                  category_preferences: preferences,
+                  academic_timetable: merged,
+                });
+              }}
+            />
 
             {/* Add class snippet */}
             <div className="p-3 bg-[#181420] border border-[#2b2438] rounded-xl space-y-2">

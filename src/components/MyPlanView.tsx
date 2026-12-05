@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import { EmptyStateScrapbook } from './EmptyStateScrapbook';
+import { GoogleCalendarImportBox } from './GoogleCalendarImportBox';
 import { 
   CalendarPlus,
   MapPin, 
@@ -35,6 +36,7 @@ export const MyPlanView: React.FC = () => {
     connectGoogleCalendar,
     disconnectGoogleCalendar,
     syncAllToGoogleCalendar,
+    updateProfile,
   } = useApp();
 
   const [selectedDayFilter, setSelectedDayFilter] = useState<string>('All');
@@ -205,6 +207,20 @@ export const MyPlanView: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Sync/Pull Google Calendar Classes Directly Into Website Timetable */}
+      <div className="mb-6">
+        <GoogleCalendarImportBox
+          existingClasses={user?.academic_timetable || []}
+          returnTab="my-plan"
+          onImportClasses={(merged, addedCount) => {
+            updateProfile({ academic_timetable: merged });
+            if (addedCount > 0) {
+              setSyncMessage(`Synced ${addedCount} class/commitment slot(s) from Google Calendar onto your website timetable!`);
+            }
+          }}
+        />
+      </div>
 
       {/* Day Filter Pills */}
       <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-6 custom-scrollbar">

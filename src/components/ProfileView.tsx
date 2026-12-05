@@ -23,6 +23,7 @@ import { isEventPublished, getEffectiveEventStatus } from '@/lib/dateUtils';
 import { useClientClock } from '@/lib/useClientClock';
 import { EventCard } from './EventCard';
 import { EmptyStateScrapbook } from './EmptyStateScrapbook';
+import { GoogleCalendarImportBox } from './GoogleCalendarImportBox';
 import { 
   BookOpen, 
   Bookmark, 
@@ -568,6 +569,33 @@ const ProfileViewContent: React.FC = () => {
                   </div>
                 )
               ))}
+            </div>
+
+            {/* Import / Sync classes from Google Calendar directly into Website Timetable */}
+            <div className="mb-4">
+              <GoogleCalendarImportBox
+                existingClasses={timetable}
+                returnTab="profile"
+                onBeforeOAuthRedirect={() => {
+                  updateProfile({
+                    academic_year: academicYear,
+                    category_preferences: preferences,
+                    academic_timetable: timetable,
+                  });
+                }}
+                onImportClasses={(merged, addedCount) => {
+                  setTimetable(merged);
+                  updateProfile({
+                    academic_year: academicYear,
+                    category_preferences: preferences,
+                    academic_timetable: merged,
+                  });
+                  if (addedCount > 0) {
+                    setSavedSuccessMsg(`Added ${addedCount} class(es) from Google Calendar to your timetable!`);
+                    setTimeout(() => setSavedSuccessMsg(''), 3500);
+                  }
+                }}
+              />
             </div>
 
             {/* Add commitment form */}

@@ -55,6 +55,9 @@ import { getEventScheduleConflict } from '@/lib/recommendations';
 import { useClientClock } from '@/lib/useClientClock';
 import {
   GoogleCalendarBatchResult,
+  GoogleCalendarFetchResult,
+  TimetableImportCandidate,
+  fetchGoogleCalendarTimetableCandidates,
   removeEventFromGoogleCalendar,
   syncEventToGoogleCalendar,
   syncScheduleToGoogleCalendar,
@@ -164,14 +167,21 @@ interface AppContextType {
   logout: () => Promise<void>;
   updateProfile: (updated: Partial<UserProfile>) => void;
 
-  // Google Calendar Direct Sync
+  // Google Calendar Direct Sync (Push & Pull)
   isGoogleCalendarConnected: boolean;
   isSyncingCalendar: boolean;
+  isImportingCalendar: boolean;
   calendarSyncStatus: string | null;
+  pendingCalendarImportCandidates: TimetableImportCandidate[] | null;
   clearCalendarSyncStatus: () => void;
-  connectGoogleCalendar: () => Promise<void>;
+  clearPendingCalendarImportCandidates: () => void;
+  connectGoogleCalendar: (options?: {
+    action?: 'sync' | 'import';
+    returnTab?: 'home' | 'my-plan' | 'profile';
+  }) => Promise<void>;
   disconnectGoogleCalendar: () => void;
   syncAllToGoogleCalendar: (overrideClasses?: ClassScheduleItem[]) => Promise<GoogleCalendarBatchResult>;
+  fetchTimetableFromGoogleCalendar: () => Promise<GoogleCalendarFetchResult>;
 
   // Event Actions
   toggleSaveEvent: (eventId: string) => void;
@@ -225,12 +235,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [myCreatedEventIds, setMyCreatedEventIds] = useState<string[]>([]);
   const [googleCalendarToken, setGoogleCalendarToken] = useState<string | null>(null);
   const [isSyncingCalendar, setIsSyncingCalendar] = useState<boolean>(false);
+  const [isImportingCalendar, setIsImportingCalendar] = useState<boolean>(false);
   const [calendarSyncStatus, setCalendarSyncStatus] = useState<string | null>(null);
+  const [pendingCalendarImportCandidates, setPendingCalendarImportCandidates] = useState<
+    TimetableImportCandidate[] | null
+  >(null);
   const inFlightSessionRef = useRef<{ key: string; promise: Promise<void> } | null>(null);
   const eventsRef = useRef<EventItem[]>(INITIAL_NORMALIZED_SEEDS);
 
   const clearAuthError = () => setAuthError(null);
   const clearCalendarSyncStatus = () => setCalendarSyncStatus(null);
+  const clearPendingCalendarImportCandidates = () => setPendingCalendarImportCandidates(null);
 
   // Load state on client mount with deduplicated Supabase auth verification
   useEffect(() => {
@@ -490,50 +505,83 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           // Ensure events load cleanly once session JWT is active
           const loadedEvents = (await loadEventsFromSupabase()) || eventsRef.current;
 
-          // Handle Google Calendar incremental OAuth token & post-connect auto-sync
+          // Handle Google Calendar incremental OAuth token & post-connect action (push or pull timetable)
           const gcalKey = getGcalTokenSessionKey(confirmedEmail);
-          const pendingGcal =
-            safeSessionGet('flame_pending_gcal_connect') === 'true' ||
-            safeStorageGet('flame_pending_gcal_connect') === 'true';
+          const pendingGcalRaw =
+            safeSessionGet('flame_pending_gcal_connect') ||
+            safeStorageGet('flame_pending_gcal_connect');
+          const pendingReturnTab =
+            safeSessionGet('flame_pending_gcal_tab') ||
+            safeStorageGet('flame_pending_gcal_tab');
 
-          if (pendingGcal) {
+          if (pendingGcalRaw === 'true' || pendingGcalRaw === 'sync' || pendingGcalRaw === 'import') {
+            const action = pendingGcalRaw === 'import' ? 'import' : 'sync';
             safeSessionRemove('flame_pending_gcal_connect');
             safeStorageRemove('flame_pending_gcal_connect');
-            setCurrentTab('my-plan');
+            safeSessionRemove('flame_pending_gcal_tab');
+            safeStorageRemove('flame_pending_gcal_tab');
+
+            if (pendingReturnTab === 'profile') {
+              setCurrentTab('profile');
+            } else if (pendingReturnTab === 'my-plan' || action === 'sync') {
+              setCurrentTab('my-plan');
+            }
 
             if (session.provider_token) {
               if (gcalKey) safeSessionSet(gcalKey, session.provider_token);
               if (isMounted) setGoogleCalendarToken(session.provider_token);
 
-              const goingIds = finalProfile.going_events || [];
-              const goingEventsList = loadedEvents.filter((e) => goingIds.includes(e.id));
-              const classesList = finalProfile.academic_timetable || [];
+              if (action === 'import') {
+                if (isMounted) setIsImportingCalendar(true);
+                const fetchRes = await fetchGoogleCalendarTimetableCandidates(session.provider_token);
+                if (isMounted) {
+                  setIsImportingCalendar(false);
+                  if (fetchRes.tokenExpired || fetchRes.insufficientScope || fetchRes.apiDisabled) {
+                    if (gcalKey) safeSessionRemove(gcalKey);
+                    setGoogleCalendarToken(null);
+                    setCalendarSyncStatus(fetchRes.errorMessage || 'Could not authorize Google Calendar.');
+                  } else if (fetchRes.success) {
+                    setPendingCalendarImportCandidates(fetchRes.candidates);
+                    if (fetchRes.candidates.length === 0) {
+                      setCalendarSyncStatus(
+                        'Connected Google Calendar, but no timed events were found for this/next week. You can also import a .ics calendar export.'
+                      );
+                    }
+                  } else {
+                    setCalendarSyncStatus(fetchRes.errorMessage || 'Failed to read events from Google Calendar.');
+                  }
+                }
+              } else {
+                const goingIds = finalProfile.going_events || [];
+                const goingEventsList = loadedEvents.filter((e) => goingIds.includes(e.id));
+                const classesList = finalProfile.academic_timetable || [];
 
-              if (isMounted) setIsSyncingCalendar(true);
-              const syncRes = await syncScheduleToGoogleCalendar(
-                session.provider_token,
-                goingEventsList,
-                classesList
-              );
-              if (isMounted) {
-                setIsSyncingCalendar(false);
-                if (syncRes.tokenExpired || syncRes.insufficientScope || syncRes.apiDisabled) {
-                  if (gcalKey) safeSessionRemove(gcalKey);
-                  setGoogleCalendarToken(null);
-                  setCalendarSyncStatus(syncRes.errorMessage || 'Could not authorize Google Calendar.');
-                } else if (syncRes.success) {
-                  setCalendarSyncStatus(
-                    `Connected & synced ${syncRes.eventsSynced} event(s) and ${syncRes.classesSynced} weekly class(es) to your Google Calendar.`
-                  );
-                } else {
-                  setCalendarSyncStatus(
-                    `Synced ${syncRes.eventsSynced} event(s) and ${syncRes.classesSynced} class(es), with ${syncRes.failedCount} skipped.`
-                  );
+                if (isMounted) setIsSyncingCalendar(true);
+                const syncRes = await syncScheduleToGoogleCalendar(
+                  session.provider_token,
+                  goingEventsList,
+                  classesList
+                );
+                if (isMounted) {
+                  setIsSyncingCalendar(false);
+                  if (syncRes.tokenExpired || syncRes.insufficientScope || syncRes.apiDisabled) {
+                    if (gcalKey) safeSessionRemove(gcalKey);
+                    setGoogleCalendarToken(null);
+                    setCalendarSyncStatus(syncRes.errorMessage || 'Could not authorize Google Calendar.');
+                  } else if (syncRes.success) {
+                    setCalendarSyncStatus(
+                      `Connected & synced ${syncRes.eventsSynced} event(s) and ${syncRes.classesSynced} weekly class(es) to your Google Calendar.`
+                    );
+                  } else {
+                    setCalendarSyncStatus(
+                      `Synced ${syncRes.eventsSynced} event(s) and ${syncRes.classesSynced} class(es), with ${syncRes.failedCount} skipped.`
+                    );
+                  }
                 }
               }
             } else if (isMounted) {
               setCalendarSyncStatus(
-                'Google sign-in completed, but no Google Calendar write token was granted. Please allow Calendar access when prompted or use 1-click Calendar / .ics export.'
+                'Google sign-in completed, but no Google Calendar access token was returned. Please grant calendar access when prompted or import via .ics file.'
               );
             }
           } else {
@@ -1018,9 +1066,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (gcalKey) safeSessionRemove(gcalKey);
     safeSessionRemove('flame_pending_gcal_connect');
     safeStorageRemove('flame_pending_gcal_connect');
+    safeSessionRemove('flame_pending_gcal_tab');
+    safeStorageRemove('flame_pending_gcal_tab');
     safeStorageRemove('flame_pending_oauth_signin');
     saveUserToStorage(null);
     setGoogleCalendarToken(null);
+    setPendingCalendarImportCandidates(null);
     setCalendarSyncStatus(null);
     setMyCreatedEventIds([]);
     setIsOnboardingOpen(false);
@@ -1038,14 +1089,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const connectGoogleCalendar = async () => {
+  const connectGoogleCalendar = async (options?: {
+    action?: 'sync' | 'import';
+    returnTab?: 'home' | 'my-plan' | 'profile';
+  }) => {
+    const action = options?.action || 'sync';
+    const returnTab = options?.returnTab || (action === 'sync' ? 'my-plan' : currentTab === 'profile' ? 'profile' : 'my-plan');
+
     if (!isSupabaseConfigured()) {
-      setCalendarSyncStatus('Direct Google Calendar OAuth requires Supabase Auth configuration. Use Download .ics or 1-click Calendar links instead.');
+      setCalendarSyncStatus('Direct Google Calendar OAuth requires Supabase Auth configuration. You can still import a .ics file from Google Calendar right below!');
       return;
     }
 
-    safeSessionSet('flame_pending_gcal_connect', 'true');
-    safeStorageSet('flame_pending_gcal_connect', 'true');
+    safeSessionSet('flame_pending_gcal_connect', action);
+    safeStorageSet('flame_pending_gcal_connect', action);
+    safeSessionSet('flame_pending_gcal_tab', returnTab);
+    safeStorageSet('flame_pending_gcal_tab', returnTab);
     setCalendarSyncStatus(null);
 
     try {
@@ -1055,7 +1114,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         provider: 'google',
         options: {
           redirectTo,
-          scopes: 'https://www.googleapis.com/auth/calendar.events',
+          scopes: 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly',
           queryParams: {
             hd: 'flame.edu.in',
             prompt: 'consent',
@@ -1066,11 +1125,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (error) {
         safeSessionRemove('flame_pending_gcal_connect');
         safeStorageRemove('flame_pending_gcal_connect');
+        safeSessionRemove('flame_pending_gcal_tab');
+        safeStorageRemove('flame_pending_gcal_tab');
         setCalendarSyncStatus(error.message || 'Could not connect Google Calendar.');
       }
     } catch (err: unknown) {
       safeSessionRemove('flame_pending_gcal_connect');
       safeStorageRemove('flame_pending_gcal_connect');
+      safeSessionRemove('flame_pending_gcal_tab');
+      safeStorageRemove('flame_pending_gcal_tab');
       setCalendarSyncStatus(err instanceof Error ? err.message : 'Could not initiate Google Calendar connection.');
     }
   };
@@ -1080,8 +1143,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (gcalKey) safeSessionRemove(gcalKey);
     safeSessionRemove('flame_pending_gcal_connect');
     safeStorageRemove('flame_pending_gcal_connect');
+    safeSessionRemove('flame_pending_gcal_tab');
+    safeStorageRemove('flame_pending_gcal_tab');
     setGoogleCalendarToken(null);
+    setPendingCalendarImportCandidates(null);
     setCalendarSyncStatus('Disconnected direct Google Calendar sync.');
+  };
+
+  const fetchTimetableFromGoogleCalendar = async (): Promise<GoogleCalendarFetchResult> => {
+    if (!user) {
+      return {
+        success: false,
+        candidates: [],
+        errorMessage: 'Sign in with your FLAME account first.',
+      };
+    }
+
+    if (!googleCalendarToken) {
+      await connectGoogleCalendar({
+        action: 'import',
+        returnTab: currentTab === 'profile' ? 'profile' : currentTab === 'my-plan' ? 'my-plan' : 'home',
+      });
+      return { success: true, candidates: [] };
+    }
+
+    setIsImportingCalendar(true);
+    setCalendarSyncStatus(null);
+    const res = await fetchGoogleCalendarTimetableCandidates(googleCalendarToken);
+    setIsImportingCalendar(false);
+
+    if (res.tokenExpired || res.insufficientScope || res.apiDisabled) {
+      const gcalKey = getGcalTokenSessionKey(user.flame_email);
+      if (gcalKey) safeSessionRemove(gcalKey);
+      setGoogleCalendarToken(null);
+    }
+
+    if (res.success) {
+      setPendingCalendarImportCandidates(res.candidates);
+      if (res.candidates.length === 0) {
+        setCalendarSyncStatus('No timed classes or upcoming events found in Google Calendar for this/next week. Try importing a .ics export below.');
+      }
+    } else if (res.errorMessage) {
+      setCalendarSyncStatus(res.errorMessage);
+    }
+    return res;
   };
 
   const syncAllToGoogleCalendar = async (
@@ -1634,11 +1739,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateProfile,
         isGoogleCalendarConnected: Boolean(googleCalendarToken),
         isSyncingCalendar,
+        isImportingCalendar,
         calendarSyncStatus,
+        pendingCalendarImportCandidates,
         clearCalendarSyncStatus,
+        clearPendingCalendarImportCandidates,
         connectGoogleCalendar,
         disconnectGoogleCalendar,
         syncAllToGoogleCalendar,
+        fetchTimetableFromGoogleCalendar,
         toggleSaveEvent,
         toggleGoingEvent,
         toggleFavouriteEvent,
