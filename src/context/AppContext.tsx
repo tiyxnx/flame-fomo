@@ -12,7 +12,6 @@ import {
 } from '@/types';
 import { 
   INITIAL_SEED_EVENTS, 
-  DEFAULT_TIMETABLE_SAMPLE,
   checkEventPostRateLimit,
   checkEventReviewEligibility,
   EventPostRateLimitResult,
@@ -360,9 +359,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
           let finalProfile: UserProfile;
           if (existingProfile) {
+            const existingQuizDone = Boolean(
+              existingProfile.quiz_completed ?? cachedSameUser?.quiz_completed
+            );
             finalProfile = normalizeUserProfile(
               {
                 ...existingProfile,
+                ...(isStudent && !existingQuizDone
+                  ? {
+                      category_preferences: [],
+                      academic_timetable: [],
+                      favourite_categories: [],
+                    }
+                  : {}),
                 favourite_events: existingProfile.favourite_events ?? cachedSameUser?.favourite_events ?? [],
                 quiz_completed:
                   existingProfile.quiz_completed ?? cachedSameUser?.quiz_completed,
@@ -599,11 +608,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // Always store as anonymous to guarantee privacy!
     const authorName = 'Anonymous student';
-    const emailKey = user?.flame_email || 'anonymous@flame.edu.in';
+    const emailKey = (user?.flame_email || 'anonymous@flame.edu.in').toLowerCase().trim();
 
     const currentRatings = targetEvent.ratings || [];
     const updatedRatings = [
-      ...currentRatings.filter((r) => r.email !== emailKey),
+      ...currentRatings.filter((r) => r.email?.toLowerCase().trim() !== emailKey),
       { email: emailKey, score: feedbackData.score },
     ];
 
@@ -618,7 +627,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       tag: feedbackData.tag,
       createdAt: new Date().toISOString(),
     };
-    const updatedFeedback = [newEntry, ...currentFeedback];
+    const updatedFeedback = [
+      newEntry,
+      ...currentFeedback.filter(
+        (fb) => (fb.author_email || fb.email || '').toLowerCase().trim() !== emailKey
+      ),
+    ];
 
     updateEvent(eventId, {
       ratings: updatedRatings,
@@ -632,8 +646,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const targetEvent = events.find((e) => e.id === eventId);
     if (!targetEvent) return false;
 
+    const removedItem = (targetEvent.feedback || []).find((fb) => fb.id === feedbackId);
     const updatedFeedback = (targetEvent.feedback || []).filter((fb) => fb.id !== feedbackId);
-    updateEvent(eventId, { feedback: updatedFeedback });
+    const removedEmail = (removedItem?.author_email || removedItem?.email || '').toLowerCase().trim();
+    const updatedRatings = removedEmail
+      ? (targetEvent.ratings || []).filter((r) => r.email?.toLowerCase().trim() !== removedEmail)
+      : targetEvent.ratings;
+
+    updateEvent(eventId, {
+      feedback: updatedFeedback,
+      ...(updatedRatings ? { ratings: updatedRatings } : {}),
+    });
     return true;
   };
 
@@ -809,7 +832,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const { profile: existingProfile } = await fetchProfileSafe(trimmed);
     if (existingProfile) {
-      const profileObj = normalizeUserProfile(existingProfile, trimmed, name);
+      const profileObj = normalizeUserProfile(
+        {
+          ...existingProfile,
+          ...(isStudent && !existingProfile.quiz_completed
+            ? {
+                category_preferences: [],
+                academic_timetable: [],
+                favourite_categories: [],
+              }
+            : {}),
+        },
+        trimmed,
+        name
+      );
       if (!isStudent) {
         profileObj.quiz_completed = true;
       }
@@ -831,6 +867,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     safeStorageRemove('flame_pending_oauth_signin');
     saveUserToStorage(null);
     setIsOnboardingOpen(false);
+    setSelectedEventForDetail(null);
+    setSelectedEventForFeedback(null);
+    setIsEventFeedbackModalOpen(false);
     setAuthError(null);
     setCurrentTab('home');
     if (isSupabaseConfigured()) {
@@ -874,9 +913,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const nextUsers = isAlreadySaved
           ? currentUsers.filter((u) => u.toLowerCase() !== userEmail)
           : currentUsers.some((u) => u.toLowerCase() === userEmail) ? currentUsers : [...currentUsers, userEmail];
-        const nextCount = nextUsers.length;
-        syncEventSafe('update', eventId, { saved_users: nextUsers, saved_count: nextCount });
-        return { ...ev, saved_users: nextUsers, saved_count: nextCount };
+          const nextCount = nextUsers.length;
+          syncEventSafe('update', eventId, { saved_users: nextUsers, saved_count: nextCount }, ev);
+          return { ...ev, saved_users: nextUsers, saved_count: nextCount };
       });
       persistEventsCacheSafely(LOCAL_STORAGE_EVENTS_KEY, next);
       return next;
@@ -966,7 +1005,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const currentUsers = Array.isArray(ev.going_users) ? ev.going_users : [];
           const nextUsers = currentUsers.filter((u) => u.toLowerCase() !== userEmail);
           const nextCount = nextUsers.length;
-          syncEventSafe('update', eventId, { going_users: nextUsers, going_count: nextCount });
+          syncEventSafe('update', eventId, { going_users: nextUsers, going_count: nextCount }, ev);
           return { ...ev, going_users: nextUsers, going_count: nextCount };
         });
         persistEventsCacheSafely(LOCAL_STORAGE_EVENTS_KEY, next);
@@ -1000,7 +1039,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const currentUsers = Array.isArray(ev.going_users) ? ev.going_users : [];
         const nextUsers = currentUsers.some((u) => u.toLowerCase() === userEmail) ? currentUsers : [...currentUsers, userEmail];
         const nextCount = nextUsers.length;
-        syncEventSafe('update', eventId, { going_users: nextUsers, going_count: nextCount });
+        syncEventSafe('update', eventId, { going_users: nextUsers, going_count: nextCount }, ev);
         return { ...ev, going_users: nextUsers, going_count: nextCount };
       });
       persistEventsCacheSafely(LOCAL_STORAGE_EVENTS_KEY, next);
@@ -1044,7 +1083,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ? currentUsers.filter((u) => u.toLowerCase() !== userEmail)
           : currentUsers.some((u) => u.toLowerCase() === userEmail) ? currentUsers : [...currentUsers, userEmail];
         const nextCount = nextUsers.length;
-        syncEventSafe('update', eventId, { favourite_users: nextUsers, favourite_count: nextCount });
+        syncEventSafe('update', eventId, { favourite_users: nextUsers, favourite_count: nextCount }, ev);
         return { ...ev, favourite_users: nextUsers, favourite_count: nextCount };
       });
       persistEventsCacheSafely(LOCAL_STORAGE_EVENTS_KEY, next);
@@ -1133,14 +1172,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateEvent = (eventId: string, eventData: Partial<EventItem>) => {
+    const targetEvent = events.find((e) => e.id === eventId);
     const updated = events.map((e) => (e.id === eventId ? { ...e, ...eventData } : e));
     saveEventsToStorage(updated);
 
     if (selectedEventForDetail?.id === eventId) {
       setSelectedEventForDetail((prev) => (prev ? { ...prev, ...eventData } : null));
     }
+    if (selectedEventForFeedback?.id === eventId) {
+      setSelectedEventForFeedback((prev) => (prev ? { ...prev, ...eventData } : null));
+    }
 
-    syncEventSafe('update', eventId, eventData).then(({ error }) => {
+    syncEventSafe('update', eventId, eventData, targetEvent).then(({ error }) => {
       if (error) console.error('Supabase updateEvent error:', error);
     });
   };

@@ -151,7 +151,8 @@ function buildEligibilityTags(eventData: Partial<EventItem>): string | undefined
 export async function syncEventSafe(
   mode: 'insert' | 'update',
   eventId: string,
-  eventData: Partial<EventItem>
+  eventData: Partial<EventItem>,
+  fullEventFallback?: Partial<EventItem>
 ): Promise<{ error: PostgrestError | null }> {
   if (!isSupabaseConfigured()) {
     return { error: null };
@@ -181,9 +182,25 @@ export async function syncEventSafe(
     const res =
       mode === 'insert'
         ? await supabase.from('events').insert([cleanPayload])
-        : await supabase.from('events').update(cleanPayload).eq('id', eventId);
+        : await supabase.from('events').update(cleanPayload).eq('id', eventId).select('id');
 
     if (!res.error) {
+      if (
+        mode === 'update' &&
+        Array.isArray(res.data) &&
+        res.data.length === 0 &&
+        fullEventFallback
+      ) {
+        return syncEventSafe('insert', eventId, {
+          ...fullEventFallback,
+          ...eventData,
+          id: eventId,
+        });
+      }
+      return { error: null };
+    }
+
+    if (mode === 'insert' && res.error.code === '23505') {
       return { error: null };
     }
 

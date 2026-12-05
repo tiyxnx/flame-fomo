@@ -7,7 +7,6 @@ import {
   UserProfile,
   VenueZone,
 } from '@/types';
-import { DEFAULT_TIMETABLE_SAMPLE } from '@/lib/constants';
 import { getUserRole } from '@/lib/permissions';
 
 /**
@@ -302,7 +301,7 @@ export function normalizeUserProfile(
           const item = c as Record<string, unknown>;
           return typeof item.courseName === 'string' && typeof item.day === 'string';
         })
-      : DEFAULT_TIMETABLE_SAMPLE;
+      : [];
 
   const defaultDisplayName =
     (typeof obj.name === 'string' && obj.name.trim()) ||
@@ -334,13 +333,12 @@ export function normalizeUserProfile(
     academic_year: (typeof obj.academic_year === 'string' && obj.academic_year.trim()
       ? obj.academic_year
       : 'UG2') as AcademicYear,
-    category_preferences:
-      catPrefs.length > 0 ? catPrefs : ['Performances', 'Workshop', 'Competition'],
+    category_preferences: catPrefs,
     academic_timetable: safeTimetable(obj.academic_timetable),
-    saved_events: saved,
-    going_events: going,
-    favourite_events: favEvents,
-    favourite_categories: favCats.length > 0 ? favCats : ['Performances', 'Competition'],
+    saved_events: Array.from(new Set(saved)),
+    going_events: Array.from(new Set(going)),
+    favourite_events: Array.from(new Set(favEvents)),
+    favourite_categories: favCats,
     quiz_completed: quizCompleted,
     created_at: typeof obj.created_at === 'string' ? obj.created_at : new Date().toISOString(),
   };

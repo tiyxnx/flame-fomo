@@ -6,7 +6,8 @@ import { getUserRole } from '@/lib/permissions';
 import { 
   AcademicYear, 
   EventCategory, 
-  ClassScheduleItem 
+  ClassScheduleItem,
+  UserProfile 
 } from '@/types';
 import { 
   ACADEMIC_YEARS, 
@@ -14,8 +15,7 @@ import {
   BDES_COHORTS,
   PG_COHORTS,
   MSC_COHORTS,
-  EVENT_CATEGORIES, 
-  DEFAULT_TIMETABLE_SAMPLE 
+  EVENT_CATEGORIES
 } from '@/lib/constants';
 import { 
   Check, 
@@ -39,15 +39,48 @@ interface OnboardingModalProps {
 export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isMandatory = false }) => {
   const { user, isOnboardingOpen, closeOnboarding, updateProfile } = useApp();
 
+  // Clubs and admins never need to take the student onboarding quiz
+  const userRole = user ? getUserRole(user.flame_email) : 'student';
+  useEffect(() => {
+    if (user && (userRole === 'club' || userRole === 'admin') && isOnboardingOpen) {
+      closeOnboarding();
+    }
+  }, [user, userRole, isOnboardingOpen, closeOnboarding]);
+
+  const shouldShow = (isOnboardingOpen || isMandatory) && Boolean(user) && userRole === 'student';
+  if (!shouldShow || !user) return null;
+
+  return (
+    <OnboardingModalForm
+      key={user.flame_email}
+      user={user}
+      isMandatory={isMandatory}
+      closeOnboarding={closeOnboarding}
+      updateProfile={updateProfile}
+    />
+  );
+};
+
+interface OnboardingModalFormProps {
+  user: UserProfile;
+  isMandatory: boolean;
+  closeOnboarding: () => void;
+  updateProfile: (updated: Partial<UserProfile>) => void;
+}
+
+const OnboardingModalForm: React.FC<OnboardingModalFormProps> = ({
+  user,
+  isMandatory,
+  closeOnboarding,
+  updateProfile,
+}) => {
   const [step, setStep] = useState<number>(1);
-  const [academicYear, setAcademicYear] = useState<AcademicYear>(user?.academic_year || 'UG2');
+  const [academicYear, setAcademicYear] = useState<AcademicYear>(user.academic_year || 'UG2');
   const [preferences, setPreferences] = useState<EventCategory[]>(
-    user?.category_preferences || ['Performances', 'Workshop', 'Competition']
+    user.category_preferences || []
   );
   const [timetable, setTimetable] = useState<ClassScheduleItem[]>(
-    user?.academic_timetable && user.academic_timetable.length > 0
-      ? user.academic_timetable
-      : DEFAULT_TIMETABLE_SAMPLE
+    user.academic_timetable || []
   );
 
   // New class form state
@@ -58,34 +91,6 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isMandatory = 
   const [newRoom, setNewRoom] = useState('');
   
   const [editingClassId, setEditingClassId] = useState<string | null>(null);
-
-  // Keep state synced if user changes or modal opens
-  useEffect(() => {
-    if (isOnboardingOpen) {
-      setStep(1);
-    }
-  }, [isOnboardingOpen]);
-
-  useEffect(() => {
-    if (user?.academic_year) setAcademicYear(user.academic_year);
-    if (user?.category_preferences && user.category_preferences.length > 0) {
-      setPreferences(user.category_preferences);
-    }
-    if (user?.academic_timetable && user.academic_timetable.length > 0) {
-      setTimetable(user.academic_timetable);
-    }
-  }, [user]);
-
-  // Clubs and admins never need to take the student onboarding quiz
-  const userRole = user ? getUserRole(user.flame_email) : 'student';
-  useEffect(() => {
-    if (user && (userRole === 'club' || userRole === 'admin') && isOnboardingOpen) {
-      closeOnboarding();
-    }
-  }, [user, userRole, isOnboardingOpen, closeOnboarding]);
-
-  const shouldShow = (isOnboardingOpen || isMandatory) && user && userRole === 'student';
-  if (!shouldShow) return null;
 
   const toggleCategory = (cat: EventCategory) => {
     if (preferences.includes(cat)) {
@@ -392,6 +397,11 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isMandatory = 
             </div>
 
             {/* List of current enrolled slots */}
+            {timetable.length === 0 ? (
+              <div className="p-3 bg-[#181420]/60 border border-dashed border-[#2b2438] rounded-xl text-center text-xs text-[#9d93a8]">
+                No classes added yet — add your classes below, or click Complete Setup to finish.
+              </div>
+            ) : (
             <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
               {timetable.map((cls) => (
                 editingClassId === cls.id ? (
@@ -476,6 +486,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isMandatory = 
                 )
               ))}
             </div>
+            )}
 
             {/* Add class snippet */}
             <div className="p-3 bg-[#181420] border border-[#2b2438] rounded-xl space-y-2">

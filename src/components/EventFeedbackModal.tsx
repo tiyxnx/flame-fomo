@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
-import { checkEventReviewEligibility, isAdminModerator } from '@/lib/constants';
+import { checkEventReviewEligibility } from '@/lib/constants';
 import { 
   X, 
   Star, 
@@ -14,7 +14,6 @@ import {
   Clock,
   Send,
   EyeOff,
-  UserCheck,
   Shield,
   ShieldAlert,
   Trash2
@@ -43,6 +42,21 @@ export const EventFeedbackModal: React.FC = () => {
   const {
     isEventFeedbackModalOpen,
     selectedEventForFeedback,
+    user,
+  } = useApp();
+
+  if (!isEventFeedbackModalOpen || !selectedEventForFeedback) return null;
+
+  return (
+    <EventFeedbackModalContent
+      key={`${selectedEventForFeedback.id}:${user?.flame_email || 'anon'}`}
+    />
+  );
+};
+
+const EventFeedbackModalContent: React.FC = () => {
+  const {
+    selectedEventForFeedback,
     closeEventFeedback,
     submitEventFeedback,
     deleteEventFeedback,
@@ -53,28 +67,25 @@ export const EventFeedbackModal: React.FC = () => {
     isAdmin,
   } = useApp();
 
+  const event = selectedEventForFeedback!;
   const isModerator = isAdmin;
 
-  const [rating, setRating] = useState<number>(5);
+  const userEmailKey = user?.flame_email?.toLowerCase().trim() || '';
+  const userOwnFeedback = userEmailKey
+    ? (event.feedback || []).find(
+        (fb) => (fb.author_email || fb.email || '').toLowerCase().trim() === userEmailKey
+      )
+    : undefined;
+  const userOwnRating = userEmailKey
+    ? (event.ratings || []).find((r) => r.email?.toLowerCase().trim() === userEmailKey)?.score
+    : undefined;
+
+  const [rating, setRating] = useState<number>(userOwnFeedback?.score ?? userOwnRating ?? 5);
   const [hoverRating, setHoverRating] = useState<number | null>(null);
-  const [selectedTag, setSelectedTag] = useState<string>('');
-  const [comment, setComment] = useState<string>('');
+  const [selectedTag, setSelectedTag] = useState<string>(userOwnFeedback?.tag || '');
+  const [comment, setComment] = useState<string>(userOwnFeedback?.comment || '');
   const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
-
-  useEffect(() => {
-    if (isEventFeedbackModalOpen && selectedEventForFeedback) {
-      setRating(5);
-      setSelectedTag('');
-      setComment('');
-      setIsSubmitted(false);
-      setErrorMessage('');
-    }
-  }, [isEventFeedbackModalOpen, selectedEventForFeedback, user]);
-
-  if (!isEventFeedbackModalOpen || !selectedEventForFeedback) return null;
-
-  const event = selectedEventForFeedback;
   
   // Calculate verified attendee eligibility & 48h post-event window
   const eligibility = checkEventReviewEligibility(event, user);
@@ -310,7 +321,11 @@ export const EventFeedbackModal: React.FC = () => {
                 className="w-full py-2.5 px-4 bg-gradient-to-r from-[#ff2d55] to-[#e11d48] text-white rounded-full font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(255,45,85,0.4)] hover:brightness-110 transition-all active:scale-98"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>Submit Anonymous Review 🕵️</span>
+                <span>
+                  {userOwnFeedback || userOwnRating !== undefined
+                    ? 'Update Anonymous Review 🕵️'
+                    : 'Submit Anonymous Review 🕵️'}
+                </span>
               </button>
             </form>
           ) : (
@@ -346,6 +361,51 @@ export const EventFeedbackModal: React.FC = () => {
                   <li>Reviews must be submitted within <strong>2 days (48h)</strong> of event conclusion while memories are fresh.</li>
                   <li>All reviews are posted <strong>completely anonymously</strong> to protect student privacy.</li>
                 </ul>
+              </div>
+            </div>
+          )}
+
+          {/* Student's Own Previously Submitted Review (Personal History) */}
+          {(userOwnFeedback || userOwnRating !== undefined) && !canViewEventFeedback(event) && (
+            <div className="pt-4 border-t border-[#26202e] space-y-2">
+              <h5 className="font-editorial text-xs font-bold uppercase tracking-wider text-white flex items-center justify-between">
+                <span>Your Submitted Review</span>
+                <span className="text-[10px] text-emerald-400 font-mono">Saved to Your Profile</span>
+              </h5>
+              <div className="p-3 bg-[#181420] border border-[#26202e] rounded-xl space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-white flex items-center gap-1">
+                      <EyeOff className="w-3 h-3 text-[#ff2d55]" />
+                      <span>Posted as Anonymous student</span>
+                    </span>
+                    <div className="flex items-center ml-1">
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <Star
+                          key={s}
+                          className={`w-2.5 h-2.5 ${
+                            s <= (userOwnFeedback?.score ?? userOwnRating ?? 0)
+                              ? 'fill-amber-400 text-amber-400'
+                              : 'text-neutral-700'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  {userOwnFeedback?.createdAt && (
+                    <span className="text-[10px] text-neutral-400 font-mono">
+                      {new Date(userOwnFeedback.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                    </span>
+                  )}
+                </div>
+                {userOwnFeedback?.tag && (
+                  <span className="inline-block px-2 py-0.5 text-[9px] font-bold rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30">
+                    {userOwnFeedback.tag}
+                  </span>
+                )}
+                {userOwnFeedback?.comment && (
+                  <p className="text-xs text-[#d6cbdf] leading-snug">{userOwnFeedback.comment}</p>
+                )}
               </div>
             </div>
           )}

@@ -32,16 +32,30 @@ import {
   MapPin,
   Save,
   Edit3,
-  MessageSquare
+  MessageSquare,
+  Star,
+  CheckCircle2
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { 
   getEventSavedCount, 
   getEventGoingCount, 
-  getEventFavouriteCount 
+  getEventFavouriteCount,
+  isEventCompletedOrDone 
 } from '@/lib/constants';
 
 export const ProfileView: React.FC = () => {
+  const { user, isOnboardingOpen } = useApp();
+  if (!user) return null;
+
+  return (
+    <ProfileViewContent
+      key={`${user.flame_email}:${isOnboardingOpen ? 'quiz' : 'ready'}`}
+    />
+  );
+};
+
+const ProfileViewContent: React.FC = () => {
   const { 
     user, 
     events, 
@@ -86,8 +100,48 @@ export const ProfileView: React.FC = () => {
 
   if (!user) return null;
 
-  // Tab 2: Bookmarked & Going Events
-  const bookmarkedEvents = events.filter((e) => savedEventIds.includes(e.id) || goingEventIds.includes(e.id));
+  const userEmailLower = user.flame_email.toLowerCase().trim();
+
+  // Tab 2: Events attended ("been to"), upcoming going, saved & favourited + submitted feedback
+  const attendedEvents = events.filter(
+    (e) => goingEventIds.includes(e.id) && isEventCompletedOrDone(e)
+  );
+  const upcomingGoingAndSavedEvents = events.filter(
+    (e) =>
+      (goingEventIds.includes(e.id) && !isEventCompletedOrDone(e)) ||
+      savedEventIds.includes(e.id) ||
+      favouriteEventIds.includes(e.id)
+  );
+  const bookmarkedEvents = events.filter(
+    (e) =>
+      savedEventIds.includes(e.id) ||
+      goingEventIds.includes(e.id) ||
+      favouriteEventIds.includes(e.id)
+  );
+
+  const submittedFeedbackEntries = events
+    .map((evt) => {
+      const fb = (evt.feedback || []).find(
+        (item) => (item.author_email || item.email || '').toLowerCase().trim() === userEmailLower
+      );
+      const ratingItem = (evt.ratings || []).find(
+        (r) => r.email?.toLowerCase().trim() === userEmailLower
+      );
+      if (!fb && !ratingItem) return null;
+      return {
+        event: evt,
+        score: fb?.score ?? ratingItem?.score ?? 0,
+        comment: fb?.comment,
+        tag: fb?.tag,
+        createdAt: fb?.createdAt,
+      };
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+
+  const personalizedCount = new Set([
+    ...bookmarkedEvents.map((e) => e.id),
+    ...submittedFeedbackEntries.map((f) => f.event.id),
+  ]).size;
 
   // Tab 3: Events user published or can manage (Admin manages all, Club manages their own)
   const submittedEvents = isAdmin ? events : events.filter(isUserAuthor);
@@ -241,7 +295,7 @@ export const ProfileView: React.FC = () => {
           }`}
         >
           <Bookmark className="w-4 h-4" />
-          <span>2. Saved Events ({bookmarkedEvents.length})</span>
+          <span>2. My Events &amp; Feedback ({personalizedCount})</span>
         </button>
 
         {canCreateEvents && (
@@ -588,24 +642,127 @@ export const ProfileView: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 2: My Saved Events */}
+      {/* TAB 2: My Events, Attended History & Submitted Feedback */}
       {activeTab === 'saved' && (
-        <div>
-          {bookmarkedEvents.length === 0 ? (
+        <div className="space-y-8">
+          {bookmarkedEvents.length === 0 && submittedFeedbackEntries.length === 0 ? (
             <EmptyStateScrapbook
-              title="No saved events"
-              subtitle="Events you save will appear here."
+              title="No personalized events or feedback yet"
+              subtitle="Events you RSVP to, attend, save, or review will always stay right here."
               actionButton={{
-                label: "View All Events",
+                label: "Explore Events",
                 onClick: () => setCurrentTab('explore'),
               }}
             />
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {bookmarkedEvents.map((evt, idx) => (
-                <EventCard key={evt.id} event={evt} rotationIndex={idx} />
-              ))}
-            </div>
+            <>
+              {/* Events You've Been To (Completed & Attended) */}
+              {attendedEvents.length > 0 && (
+                <div className="space-y-3">
+                  <h3 className="font-editorial text-lg font-bold text-white flex items-center gap-2">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                    <span>Events You&apos;ve Been To ({attendedEvents.length})</span>
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {attendedEvents.map((evt, idx) => (
+                      <EventCard key={evt.id} event={evt} rotationIndex={idx} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Upcoming Going, Saved & Favourited */}
+              {upcomingGoingAndSavedEvents.length > 0 && (
+                <div className="space-y-3">
+                  <h3 className="font-editorial text-lg font-bold text-white flex items-center gap-2">
+                    <Bookmark className="w-5 h-5 text-[#ff2d55]" />
+                    <span>Going Soon, Saved &amp; Favourited ({upcomingGoingAndSavedEvents.length})</span>
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {upcomingGoingAndSavedEvents.map((evt, idx) => (
+                      <EventCard key={evt.id} event={evt} rotationIndex={idx} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Feedback & Ratings You've Given */}
+              <div className="space-y-3">
+                <h3 className="font-editorial text-lg font-bold text-white flex items-center gap-2">
+                  <MessageSquare className="w-5 h-5 text-amber-400" />
+                  <span>Feedback You&apos;ve Given ({submittedFeedbackEntries.length})</span>
+                </h3>
+                {submittedFeedbackEntries.length === 0 ? (
+                  <div className="p-4 bg-[#181420] border border-[#26202e] rounded-xl text-xs text-[#9d93a8]">
+                    You haven&apos;t submitted post-event feedback yet. After attending an event you marked &quot;I&apos;m Going&quot;, you can leave a rating and review within 48 hours.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {submittedFeedbackEntries.map(({ event: evt, score, comment, tag, createdAt }) => (
+                      <div
+                        key={evt.id}
+                        className="p-4 bg-[#131017] border border-[#26202e] rounded-xl space-y-2.5 shadow-sm"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="text-[10px] font-mono uppercase tracking-wider text-[#ff758f]">
+                              {evt.category} • {evt.date}
+                            </span>
+                            <h4 className="font-editorial text-base font-bold text-white truncate">
+                              {evt.event_name}
+                            </h4>
+                          </div>
+                          <div className="flex items-center gap-0.5 shrink-0 pt-0.5">
+                            {[1, 2, 3, 4, 5].map((s) => (
+                              <Star
+                                key={s}
+                                className={`w-3.5 h-3.5 ${
+                                  s <= score ? 'fill-amber-400 text-amber-400' : 'text-neutral-700'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        {tag && (
+                          <span className="inline-block px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30">
+                            {tag}
+                          </span>
+                        )}
+
+                        {comment && (
+                          <p className="text-xs text-[#d6cbdf] leading-relaxed">{comment}</p>
+                        )}
+
+                        <div className="pt-2 border-t border-[#26202e] flex items-center justify-between text-[11px] text-[#9d93a8]">
+                          <span>
+                            {createdAt
+                              ? `Submitted ${new Date(createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
+                              : 'Submitted anonymously'}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openEventFeedback(evt)}
+                              className="font-bold text-amber-300 hover:text-amber-200 transition-colors cursor-pointer"
+                            >
+                              View Review
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEventDetail(evt)}
+                              className="font-bold text-[#ff758f] hover:text-white transition-colors cursor-pointer"
+                            >
+                              Event Details
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
           )}
         </div>
       )}
