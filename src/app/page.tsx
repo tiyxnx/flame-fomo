@@ -26,7 +26,7 @@ import { EventFeedbackModal } from '@/components/EventFeedbackModal';
 import { LoginGate } from '@/components/LoginGate';
 
 export default function App() {
-  const { currentTab, isAuthenticated, user } = useApp();
+  const { currentTab, isAuthenticated, isAuthLoading, user } = useApp();
 
   const isStudent = Boolean(user && getUserRole(user.flame_email) === 'student');
   const needsQuiz = Boolean(isStudent && !user?.quiz_completed);
@@ -39,7 +39,17 @@ export default function App() {
 
       {/* Main Content Area: Enforce Student Login before viewing campus activities */}
       <main className="flex-1 pb-24">
-        {isAuthenticated ? (
+        {isAuthLoading ? (
+          <div className="min-h-[75vh] flex flex-col items-center justify-center px-4 py-12 text-center select-none">
+            <div className="max-w-md mx-auto space-y-4">
+              <div className="w-12 h-12 rounded-full border-3 border-[#ff2d55] border-t-transparent animate-spin mx-auto" />
+              <h2 className="font-editorial text-2xl font-bold text-white">Verifying FLAME University access...</h2>
+              <p className="text-xs text-neutral-400 font-sans leading-relaxed">
+                Checking your institutional session securely. Just a second.
+              </p>
+            </div>
+          </div>
+        ) : isAuthenticated ? (
           needsQuiz ? (
             /* Mandatory Onboarding: student must complete setup quiz before viewing the site */
             <div className="min-h-[70vh] flex flex-col items-center justify-center px-4 py-12 text-center select-none">

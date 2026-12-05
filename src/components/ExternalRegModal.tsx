@@ -3,11 +3,13 @@
 import React from 'react';
 import { useApp } from '@/context/AppContext';
 import { ExternalLink, CheckCircle2, X, AlertCircle } from 'lucide-react';
+import { getSafeExternalUrl } from '@/lib/safety';
 
 export const ExternalRegModal: React.FC = () => {
   const { externalRegEvent: event, closeExternalRegModal } = useApp();
 
-  if (!event || !event.registration_link) return null;
+  const safeUrl = getSafeExternalUrl(event?.registration_link);
+  if (!event || !safeUrl) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fade-in">
@@ -51,7 +53,7 @@ export const ExternalRegModal: React.FC = () => {
 
         <div className="space-y-3">
           <a
-            href={event.registration_link}
+            href={safeUrl}
             target="_blank"
             rel="noopener noreferrer"
             onClick={closeExternalRegModal}

@@ -59,7 +59,13 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isMandatory = 
   
   const [editingClassId, setEditingClassId] = useState<string | null>(null);
 
-  // Keep state synced if user changes
+  // Keep state synced if user changes or modal opens
+  useEffect(() => {
+    if (isOnboardingOpen) {
+      setStep(1);
+    }
+  }, [isOnboardingOpen]);
+
   useEffect(() => {
     if (user?.academic_year) setAcademicYear(user.academic_year);
     if (user?.category_preferences && user.category_preferences.length > 0) {
@@ -207,7 +213,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isMandatory = 
               </div>
               <div className="flex items-center justify-between text-xs">
                 <span className="text-[#8a7f96] font-semibold uppercase">Display Name:</span>
-                <span className="font-bold text-white">{user.name}</span>
+                <span className="font-bold text-white">{user.name || 'FLAME Student'}</span>
               </div>
             </div>
 

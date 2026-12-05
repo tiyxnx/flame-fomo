@@ -4,6 +4,7 @@ import React from 'react';
 import { useApp } from '@/context/AppContext';
 import { Clock, ExternalLink, Calendar, MapPin, Bookmark, AlertTriangle, ArrowRight } from 'lucide-react';
 import { EventItem } from '@/types';
+import { getSafeExternalUrl } from '@/lib/safety';
 
 export const DontForget: React.FC<{ eventsProp?: EventItem[] }> = ({ eventsProp }) => {
   const { 
@@ -208,25 +209,28 @@ export const DontForget: React.FC<{ eventsProp?: EventItem[] }> = ({ eventsProp 
                 </button>
 
                 {/* Register Button */}
-                {item.registration_link ? (
-                  <a
-                    href={item.registration_link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-4 py-2 bg-gradient-to-r from-[#e11d48] to-[#ff2d55] hover:opacity-95 text-white font-semibold text-xs rounded-full flex items-center gap-1.5 shadow-md shadow-rose-950/40 transition-all active:scale-95"
-                  >
-                    <span>Register</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                ) : (
-                  <button
-                    onClick={() => openEventDetail(item)}
-                    className="px-4 py-2 bg-gradient-to-r from-[#e11d48] to-[#ff2d55] hover:opacity-95 text-white font-semibold text-xs rounded-full flex items-center gap-1.5 shadow-md shadow-rose-950/40 transition-all active:scale-95"
-                  >
-                    <span>Register</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </button>
-                )}
+                {(() => {
+                  const safeRegUrl = getSafeExternalUrl(item.registration_link);
+                  return safeRegUrl ? (
+                    <a
+                      href={safeRegUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-4 py-2 bg-gradient-to-r from-[#e11d48] to-[#ff2d55] hover:opacity-95 text-white font-semibold text-xs rounded-full flex items-center gap-1.5 shadow-md shadow-rose-950/40 transition-all active:scale-95"
+                    >
+                      <span>Register</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  ) : (
+                    <button
+                      onClick={() => openEventDetail(item)}
+                      className="px-4 py-2 bg-gradient-to-r from-[#e11d48] to-[#ff2d55] hover:opacity-95 text-white font-semibold text-xs rounded-full flex items-center gap-1.5 shadow-md shadow-rose-950/40 transition-all active:scale-95"
+                    >
+                      <span>Register</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </button>
+                  );
+                })()}
               </div>
             </div>
           );

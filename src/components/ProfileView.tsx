@@ -150,12 +150,12 @@ export const ProfileView: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-[#ff2d55] to-[#ff758f] text-white font-bold font-editorial text-2xl flex items-center justify-center border-2 border-white/20 shadow-lg">
-              {user.name.charAt(0)}
+              {(user.name || user.flame_email || 'F').charAt(0).toUpperCase()}
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-white">
-                  {user.name}
+                  {user.name || 'FLAME Student'}
                 </h2>
                 {userRole === 'admin' && (
                   <span className="px-2.5 py-0.5 bg-red-950/90 text-red-200 border border-red-500/50 font-mono text-xs rounded-full font-bold">

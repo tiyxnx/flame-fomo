@@ -1,42 +1,68 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useSyncExternalStore } from 'react';
 import { useApp } from '@/context/AppContext';
+import { isEmbeddedInAppBrowser } from '@/lib/safety';
 import { 
   X, 
   ShieldCheck, 
-  AlertCircle 
+  AlertCircle,
+  ExternalLink 
 } from 'lucide-react';
+
+const emptySubscribe = () => () => {};
 
 export const AuthModal: React.FC = () => {
   const { 
     isAuthModalOpen, 
     authModalReason, 
     closeAuthModal, 
-    loginWithGoogle
+    loginWithGoogle,
+    authError,
+    clearAuthError
   } = useApp();
 
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const isInAppBrowser = useSyncExternalStore(
+    emptySubscribe,
+    () => isEmbeddedInAppBrowser(),
+    () => false
+  );
 
-  // Reset modal state on open/close
+  // Reset spinner cleanly on browser Back / bfcache navigation
   useEffect(() => {
-    if (isAuthModalOpen) {
-      setErrorMsg('');
-      setIsLoading(false);
-    }
-  }, [isAuthModalOpen]);
+    const handlePageShow = () => setIsLoading(false);
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, []);
+
+  useEffect(() => {
+    if (!isLoading) return;
+    const timer = setTimeout(() => setIsLoading(false), 12000);
+    return () => clearTimeout(timer);
+  }, [isLoading]);
 
   if (!isAuthModalOpen) return null;
+
+  const displayedError = errorMsg || authError || '';
+
+  const handleClose = () => {
+    setErrorMsg('');
+    setIsLoading(false);
+    closeAuthModal();
+  };
 
   // Google 1-Tap Sign In
   const handleGoogleSignIn = async () => {
     setErrorMsg('');
+    clearAuthError();
     setIsLoading(true);
     try {
       await loginWithGoogle();
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Google sign-in encountered an error. Please try again.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
+      setErrorMsg(msg || 'Google sign-in encountered an error. Please try again.');
       setIsLoading(false);
     }
   };
@@ -54,7 +80,7 @@ export const AuthModal: React.FC = () => {
 
         {/* Close button */}
         <button
-          onClick={closeAuthModal}
+          onClick={handleClose}
           className="absolute top-4 right-4 p-2 rounded-full bg-white/5 hover:bg-white/10 text-neutral-400 hover:text-white transition-colors"
           title="Close"
           aria-label="Close"
@@ -79,11 +105,19 @@ export const AuthModal: React.FC = () => {
           </p>
         </div>
 
+        {/* In-app WebView warning */}
+        {isInAppBrowser && (
+          <div className="p-3 bg-amber-950/40 border border-amber-500/40 rounded-xl text-xs text-amber-100 mb-4 flex items-start gap-2">
+            <ExternalLink className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <span>Please open this page in Chrome or Safari to complete Google Sign-In.</span>
+          </div>
+        )}
+
         {/* Error message */}
-        {errorMsg && (
-          <div className="p-3 bg-red-950/40 border border-red-500/40 rounded-xl text-xs text-red-200 mb-4 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
-            <span>{errorMsg}</span>
+        {displayedError && (
+          <div className="p-3 bg-red-950/50 border border-red-500/50 rounded-xl text-xs text-red-100 mb-4 flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <span>{displayedError}</span>
           </div>
         )}
 
@@ -93,7 +127,7 @@ export const AuthModal: React.FC = () => {
             type="button"
             onClick={handleGoogleSignIn}
             disabled={isLoading}
-            className="w-full py-3.5 px-5 bg-white hover:bg-neutral-100 active:bg-neutral-200 text-neutral-900 text-sm font-bold rounded-xl shadow-lg transition-all active:scale-[0.98] flex items-center justify-center gap-3 cursor-pointer group"
+            className="w-full py-3.5 px-5 bg-white hover:bg-neutral-100 active:bg-neutral-200 text-neutral-900 text-sm font-bold rounded-xl shadow-lg transition-all active:scale-[0.98] flex items-center justify-center gap-3 cursor-pointer group disabled:opacity-75 disabled:cursor-wait"
           >
             {isLoading ? (
               <div className="flex items-center gap-2 text-neutral-700">

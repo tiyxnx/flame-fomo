@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useSyncExternalStore } from 'react';
 import { useApp } from '@/context/AppContext';
+import { isEmbeddedInAppBrowser } from '@/lib/safety';
 import { 
   ShieldCheck, 
   Lock, 
@@ -9,22 +10,60 @@ import {
   MapPin, 
   Sparkles, 
   Clock,
-  AlertCircle
+  AlertCircle,
+  ExternalLink,
+  Copy,
+  Check
 } from 'lucide-react';
 
+const emptySubscribe = () => () => {};
+
 export const LoginGate: React.FC = () => {
-  const { loginWithGoogle } = useApp();
+  const { loginWithGoogle, authError, clearAuthError } = useApp();
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const isInAppBrowser = useSyncExternalStore(
+    emptySubscribe,
+    () => isEmbeddedInAppBrowser(),
+    () => false
+  );
+  const [copiedUrl, setCopiedUrl] = useState(false);
+
+  useEffect(() => {
+    // Reset spinner cleanly if student navigates back from Google sign-in via browser Back / bfcache
+    const handlePageShow = () => setIsLoading(false);
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, []);
+
+  useEffect(() => {
+    if (!isLoading) return;
+    const timer = setTimeout(() => setIsLoading(false), 12000);
+    return () => clearTimeout(timer);
+  }, [isLoading]);
+
+  const displayedError = errorMsg || authError || '';
 
   const handleSignIn = async () => {
     setErrorMsg('');
+    clearAuthError();
     setIsLoading(true);
     try {
       await loginWithGoogle();
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Google sign-in encountered an issue. Please try again.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
+      setErrorMsg(msg || 'Google sign-in encountered an issue. Please try again.');
       setIsLoading(false);
+    }
+  };
+
+  const handleCopyUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopiedUrl(true);
+      setTimeout(() => setCopiedUrl(false), 2000);
+    } catch {
+      // Clipboard blocked in restricted WebView
     }
   };
 
@@ -78,11 +117,37 @@ export const LoginGate: React.FC = () => {
             </p>
           </div>
 
+          {/* Embedded WebView warning (Instagram/WhatsApp/Gmail in-app browsers block Google OAuth) */}
+          {isInAppBrowser && (
+            <div className="p-3.5 bg-amber-950/40 border border-amber-500/40 rounded-xl text-xs text-amber-100 space-y-2">
+              <div className="flex items-start gap-2">
+                <ExternalLink className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold text-amber-200 block">Opened inside an in-app browser?</span>
+                  <span className="text-amber-100/90 leading-relaxed">
+                    Google Sign-In blocks in-app browsers (WhatsApp, Instagram, Gmail). Tap <strong>Open in Safari / Chrome</strong> from the menu, or copy this link into your browser:
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyUrl}
+                className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                {copiedUrl ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedUrl ? 'Link Copied!' : 'Copy Website Link'}</span>
+              </button>
+            </div>
+          )}
+
           {/* Error Message */}
-          {errorMsg && (
-            <div className="p-3 bg-red-950/40 border border-red-500/40 rounded-xl text-xs text-red-200 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
-              <span>{errorMsg}</span>
+          {displayedError && (
+            <div className="p-3.5 bg-red-950/50 border border-red-500/50 rounded-xl text-xs text-red-100 flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-semibold text-red-200">Sign-in Notice</p>
+                <p className="leading-relaxed text-red-100/90">{displayedError}</p>
+              </div>
             </div>
           )}
 
@@ -91,7 +156,7 @@ export const LoginGate: React.FC = () => {
             type="button"
             onClick={handleSignIn}
             disabled={isLoading}
-            className="w-full py-4 px-6 bg-white hover:bg-neutral-100 active:bg-neutral-200 text-neutral-900 text-sm sm:text-base font-bold rounded-2xl shadow-xl transition-all active:scale-[0.98] flex items-center justify-center gap-3 cursor-pointer group hover:shadow-white/10"
+            className="w-full py-4 px-6 bg-white hover:bg-neutral-100 active:bg-neutral-200 text-neutral-900 text-sm sm:text-base font-bold rounded-2xl shadow-xl transition-all active:scale-[0.98] flex items-center justify-center gap-3 cursor-pointer group hover:shadow-white/10 disabled:opacity-75 disabled:cursor-wait"
           >
             {isLoading ? (
               <div className="flex items-center gap-2 text-neutral-700">
@@ -128,7 +193,7 @@ export const LoginGate: React.FC = () => {
             <ShieldCheck className="w-4 h-4 text-[#ff2d55] shrink-0 mt-0.5" />
             <div>
               <span className="font-bold text-white">Institutional Gate:</span> Must end with{' '}
-              <span className="font-mono font-semibold text-rose-300">@flame.edu.in</span>. Personal or non-FLAME accounts are blocked.
+              <span className="font-mono font-semibold text-rose-300">@flame.edu.in</span>. Personal Gmail or non-FLAME accounts are automatically blocked.
             </div>
           </div>
 

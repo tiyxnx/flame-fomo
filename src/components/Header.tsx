@@ -229,14 +229,14 @@ export const Header: React.FC = () => {
                 >
                   <div className="flex flex-col text-right">
                     <span className="text-xs font-semibold text-white truncate max-w-[100px] sm:max-w-[130px]">
-                      {user.name}
+                      {user.name || 'FLAME Student'}
                     </span>
                     <span className="text-[9px] text-[#ff4d6d] font-mono">
-                      {user.academic_year} · FLAME
+                      {user.academic_year || 'FLAME'} · FLAME
                     </span>
                   </div>
                   <div className="w-7 h-7 rounded-full bg-gradient-to-r from-[#e11d48] to-[#ff2d55] text-white font-bold text-xs flex items-center justify-center border border-white/20">
-                    {user.name.charAt(0)}
+                    {(user.name || user.flame_email || 'F').charAt(0).toUpperCase()}
                   </div>
                   <ChevronDown className="w-3.5 h-3.5 text-neutral-400" />
                 </button>

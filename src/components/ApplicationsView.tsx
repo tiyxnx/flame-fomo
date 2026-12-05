@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '@/context/AppContext';
 import { EventItem } from '@/types';
+import { getSafeExternalUrl, getSafePhoneDigits, stripEligibilityTags } from '@/lib/safety';
 import { 
   Search, 
   Filter, 
@@ -310,15 +311,9 @@ export const ApplicationsView: React.FC = () => {
             const pocNumber = app.poc_number || 
               app.requirements_eligibility?.match(/\[POC_NUMBER:\s*([^\]]+)\]/)?.[1];
 
-            const cleanEligibility = (app.requirements_eligibility || '')
-              .replace('[TENTATIVE]', '')
-              .replace(/\[FEE:\s*[^\]]+\]/g, '')
-              .replace(/\[POC_NAME:\s*[^\]]+\]/g, '')
-              .replace(/\[POC_NUMBER:\s*[^\]]+\]/g, '')
-              .replace(/\[TYPE:\s*[^\]]+\]/g, '')
-              .replace(/\[INTERVIEW:\s*[^\]]+\]/g, '')
-              .replace(/\[HAS_INTERVIEW\]/g, '')
-              .trim();
+            const cleanEligibility = stripEligibilityTags(app.requirements_eligibility);
+            const safeRegUrl = getSafeExternalUrl(app.registration_link);
+            const safeWaDigits = getSafePhoneDigits(pocNumber, false);
 
             const isExpired = todayStr && app.registration_deadline 
               ? app.registration_deadline.split(' ')[0] < todayStr 
@@ -448,10 +443,10 @@ export const ApplicationsView: React.FC = () => {
                         <Phone className="w-3 h-3 text-[#ff2d55] shrink-0" />
                         <span className="truncate">POC: <strong className="text-white">{pocName || 'Recruitment Lead'}</strong></span>
                       </div>
-                      {pocNumber && (
+                      {safeWaDigits && (
                         <div className="flex items-center gap-1.5 shrink-0">
                           <a
-                            href={`https://wa.me/${pocNumber.replace(/[^0-9]/g, '')}`}
+                            href={`https://wa.me/${safeWaDigits}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-full transition-colors"
@@ -473,9 +468,9 @@ export const ApplicationsView: React.FC = () => {
                     View Details
                   </button>
 
-                  {app.registration_link && !isExpired ? (
+                  {safeRegUrl && !isExpired ? (
                     <a
-                      href={app.registration_link}
+                      href={safeRegUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="px-4 py-1.5 bg-gradient-to-r from-[#ff2d55] to-[#e11d48] text-white text-xs font-bold rounded-full shadow-[0_0_12px_rgba(255,45,85,0.3)] flex items-center gap-1.5 transition-transform active:scale-95 hover:brightness-110"

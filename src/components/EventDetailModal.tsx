@@ -31,6 +31,7 @@ import {
   Navigation
 } from 'lucide-react';
 import { getGoogleCalendarUrl } from '@/lib/googleCalendar';
+import { getSafeExternalUrl, getSafePhoneDigits, stripEligibilityTags } from '@/lib/safety';
 
 export const EventDetailModal: React.FC = () => {
   const {
@@ -85,15 +86,10 @@ export const EventDetailModal: React.FC = () => {
   const displayPocName = event.poc_name || pocNameFromTag;
   const displayPocNumber = event.poc_number || pocNumberFromTag;
 
-  const cleanEligibility = (event.requirements_eligibility || '')
-    .replace('[TENTATIVE]', '')
-    .replace(/\[FEE:\s*[^\]]+\]/g, '')
-    .replace(/\[POC_NAME:\s*[^\]]+\]/g, '')
-    .replace(/\[POC_NUMBER:\s*[^\]]+\]/g, '')
-    .replace(/\[TYPE:\s*[^\]]+\]/g, '')
-    .replace(/\[INTERVIEW:\s*[^\]]+\]/g, '')
-    .replace(/\[HAS_INTERVIEW\]/g, '')
-    .trim();
+  const cleanEligibility = stripEligibilityTags(event.requirements_eligibility);
+  const safeRegUrl = getSafeExternalUrl(event.registration_link);
+  const safeTelDigits = getSafePhoneDigits(displayPocNumber, true);
+  const safeWaDigits = getSafePhoneDigits(displayPocNumber, false);
 
   // RBAC Permission: Admin can manage any event; Club can manage their own events; Student can manage none
   const isAuthor = isUserAuthor(event);
@@ -453,23 +449,27 @@ export const EventDetailModal: React.FC = () => {
                 {displayPocNumber && (
                   <div className="flex items-center gap-2 pt-0.5">
                     <span className="text-neutral-500 hidden sm:inline">·</span>
-                    <a
-                      href={`tel:${displayPocNumber.replace(/[^0-9+]/g, '')}`}
-                      className="px-2.5 py-1 bg-[#221c2b] hover:bg-[#2e263a] border border-[#3b324a] text-neutral-200 text-xs font-bold rounded-lg flex items-center gap-1 transition-colors"
-                      title="Call POC"
-                    >
-                      <Phone className="w-3 h-3 text-amber-300" />
-                      <span>{displayPocNumber}</span>
-                    </a>
-                    <a
-                      href={`https://wa.me/${displayPocNumber.replace(/[^0-9]/g, '')}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition-colors"
-                      title="WhatsApp POC"
-                    >
-                      WhatsApp
-                    </a>
+                    {safeTelDigits && (
+                      <a
+                        href={`tel:${safeTelDigits}`}
+                        className="px-2.5 py-1 bg-[#221c2b] hover:bg-[#2e263a] border border-[#3b324a] text-neutral-200 text-xs font-bold rounded-lg flex items-center gap-1 transition-colors"
+                        title="Call POC"
+                      >
+                        <Phone className="w-3 h-3 text-amber-300" />
+                        <span>{displayPocNumber}</span>
+                      </a>
+                    )}
+                    {safeWaDigits && (
+                      <a
+                        href={`https://wa.me/${safeWaDigits}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition-colors"
+                        title="WhatsApp POC"
+                      >
+                        WhatsApp
+                      </a>
+                    )}
                   </div>
                 )}
               </div>
@@ -500,7 +500,7 @@ export const EventDetailModal: React.FC = () => {
         </div>
 
         {/* Registration CTA banner */}
-        {event.registration_link && !isCancelled && (
+        {safeRegUrl && !isCancelled && (
           <div className={`p-4 rounded-xl flex items-center justify-between gap-3 mb-6 font-sans-ui ${
             isApplication 
               ? 'bg-purple-950/40 border border-purple-500/40' 
@@ -519,7 +519,7 @@ export const EventDetailModal: React.FC = () => {
               </p>
             </div>
             <a
-              href={event.registration_link}
+              href={safeRegUrl}
               target="_blank"
               rel="noopener noreferrer"
               className={`px-4 py-2 text-xs sm:text-sm font-bold rounded-full shadow-lg flex items-center gap-1.5 whitespace-nowrap transition-transform active:scale-95 ${
@@ -610,9 +610,9 @@ export const EventDetailModal: React.FC = () => {
             {/* Primary Action */}
             {!isCompleted && (
               isApplication ? (
-                event.registration_link ? (
+                safeRegUrl ? (
                   <a
-                    href={event.registration_link}
+                    href={safeRegUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold shadow-md transition-transform active:scale-95 flex items-center gap-2 bg-purple-600 hover:bg-purple-700 text-white"

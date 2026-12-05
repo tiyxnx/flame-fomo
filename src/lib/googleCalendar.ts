@@ -63,7 +63,8 @@ export function parseEventDateTimeRange(dateStr: string, timeRangeStr?: string):
  * Format a Date object to Google Calendar UTC ISO string: YYYYMMDDTHHmmssZ
  */
 export function formatToGoogleUtcIso(date: Date): string {
-  return date.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  const safeDate = isNaN(date.getTime()) ? new Date() : date;
+  return safeDate.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
 }
 
 /**
