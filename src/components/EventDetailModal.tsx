@@ -56,6 +56,7 @@ export const EventDetailModal: React.FC = () => {
     updateEvent,
     isUserAuthor,
     canEditEvent,
+    isGoogleCalendarConnected,
   } = useApp();
 
   const { nowMs: clockNowMs, isReady: isClockReady } = useClientClock();
@@ -641,17 +642,28 @@ export const EventDetailModal: React.FC = () => {
 
             {/* 1-Click Google Calendar Sync (Upcoming events) */}
             {!isCompleted && (
-              <a
-                href={getGoogleCalendarUrl(event)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3.5 py-2 rounded-full text-xs font-bold border border-[#2b2438] bg-[#181420] hover:bg-[#221c2b] text-neutral-200 hover:text-white transition-colors flex items-center gap-1.5"
-                title="Add this event to your Google Calendar"
-              >
-                <CalendarPlus className="w-3.5 h-3.5 text-[#4285F4]" />
-                <span className="hidden sm:inline">Add to Google Calendar</span>
-                <span className="sm:hidden">Calendar</span>
-              </a>
+              <div className="flex items-center gap-1.5">
+                <a
+                  href={getGoogleCalendarUrl(event)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3.5 py-2 rounded-full text-xs font-bold border border-[#2b2438] bg-[#181420] hover:bg-[#221c2b] text-neutral-200 hover:text-white transition-colors flex items-center gap-1.5"
+                  title="Add this event to your Google Calendar"
+                >
+                  <CalendarPlus className="w-3.5 h-3.5 text-[#4285F4]" />
+                  <span className="hidden sm:inline">Add to Google Calendar</span>
+                  <span className="sm:hidden">Calendar</span>
+                </a>
+                {isGoing && isGoogleCalendarConnected && (
+                  <span
+                    className="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-950/70 text-emerald-300 border border-emerald-500/30"
+                    title="Automatically synced with your connected Google Calendar"
+                  >
+                    <Check className="w-3 h-3" />
+                    Auto-Synced
+                  </span>
+                )}
+              </div>
             )}
 
             {/* Feedback / Review Option for ended events */}

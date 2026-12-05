@@ -32,6 +32,7 @@ import {
   Check, 
   Sparkles, 
   Calendar, 
+  CalendarPlus,
   Clock,
   MapPin,
   Save,
@@ -77,6 +78,10 @@ const ProfileViewContent: React.FC = () => {
     canCreateEvents,
     postedClubs,
     clubName,
+    isGoogleCalendarConnected,
+    isSyncingCalendar,
+    calendarSyncStatus,
+    syncAllToGoogleCalendar,
   } = useApp();
   const { nowMs: clockNowMs, isReady: isClockReady } = useClientClock();
 
@@ -637,7 +642,37 @@ const ProfileViewContent: React.FC = () => {
               </div>
             </div>
 
-            <div className="mt-5 text-right">
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {timetable.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={isSyncingCalendar}
+                    onClick={async () => {
+                      updateProfile({
+                        academic_year: academicYear,
+                        category_preferences: preferences,
+                        academic_timetable: timetable,
+                      });
+                      await syncAllToGoogleCalendar(timetable);
+                    }}
+                    className="px-4 py-2 bg-[#181420] hover:bg-[#221c2b] border border-rose-500/30 text-rose-200 text-xs font-bold rounded-full flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <CalendarPlus className="w-3.5 h-3.5 text-[#ff2d55]" />
+                    <span>
+                      {isSyncingCalendar
+                        ? 'Syncing...'
+                        : isGoogleCalendarConnected
+                          ? 'Sync Timetable to Google Calendar'
+                          : 'Connect & Sync Google Calendar'}
+                    </span>
+                  </button>
+                )}
+                {calendarSyncStatus && (
+                  <span className="text-[11px] text-emerald-300">{calendarSyncStatus}</span>
+                )}
+              </div>
+
               <button
                 type="button"
                 onClick={savePreferences}

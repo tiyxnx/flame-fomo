@@ -47,6 +47,43 @@ export function safeStorageRemove(key: string): void {
 }
 
 /**
+ * Safely read from sessionStorage (tab-scoped, cleared on browser exit).
+ */
+export function safeSessionGet(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Safely write to sessionStorage.
+ */
+export function safeSessionSet(key: string, value: string): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    window.sessionStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Safely remove a key from sessionStorage.
+ */
+export function safeSessionRemove(key: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(key);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+/**
  * Safely parse JSON without ever throwing a SyntaxError.
  */
 export function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
@@ -154,6 +191,8 @@ export function stripEligibilityTags(raw?: string): string {
     .replace(/\[START_DATE:\s*[^\]]+\]/g, '')
     .replace(/\[END_DATE:\s*[^\]]+\]/g, '')
     .replace(/\[PUBLISH_AT:\s*[^\]]+\]/g, '')
+    .replace(/\[MAP_PIN:\s*[^\]]+\]/g, '')
+    .replace(/\[NEAREST_LOC:\s*[^\]]+\]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }

@@ -8,10 +8,18 @@ import {
   MapPin, 
   CheckCircle2, 
   Map, 
-  ExternalLink
+  ExternalLink,
+  Download,
+  RefreshCw,
+  X
 } from 'lucide-react';
 import { getLocalWeekdayName } from '@/lib/dateUtils';
-import { getGoogleCalendarUrl, generateIcsSchedule, downloadIcsFile } from '@/lib/googleCalendar';
+import {
+  getGoogleCalendarUrl,
+  getClassGoogleCalendarUrl,
+  generateIcsSchedule,
+  downloadIcsFile,
+} from '@/lib/googleCalendar';
 
 export const MyPlanView: React.FC = () => {
   const { 
@@ -19,7 +27,14 @@ export const MyPlanView: React.FC = () => {
     events, 
     goingEventIds, 
     openEventDetail, 
-    setCurrentTab 
+    setCurrentTab,
+    isGoogleCalendarConnected,
+    isSyncingCalendar,
+    calendarSyncStatus,
+    clearCalendarSyncStatus,
+    connectGoogleCalendar,
+    disconnectGoogleCalendar,
+    syncAllToGoogleCalendar,
   } = useApp();
 
   const [selectedDayFilter, setSelectedDayFilter] = useState<string>('All');
@@ -52,13 +67,24 @@ export const MyPlanView: React.FC = () => {
 
   const hasAnyCommitment = planByDay.some((p) => p.totalCount > 0);
 
-  const handleExportToCalendar = () => {
+  const handleExportIcs = () => {
     const ics = generateIcsSchedule(goingEvents, user?.academic_timetable || []);
     downloadIcsFile('flame_campus_schedule.ics', ics);
     setSyncMessage(
-      'Downloaded flame_campus_schedule.ics! Open Google Calendar > Settings > Import to add your lectures and committed campus events in 1 click.'
+      'Downloaded flame_campus_schedule.ics! Open Google Calendar > Settings > Import (or Apple/Outlook Calendar) to import all events and recurring weekly classes.'
     );
   };
+
+  const handleDirectGoogleSync = async () => {
+    setSyncMessage('');
+    if (!isGoogleCalendarConnected) {
+      await connectGoogleCalendar();
+      return;
+    }
+    await syncAllToGoogleCalendar();
+  };
+
+  const activeBannerText = calendarSyncStatus || syncMessage;
 
   return (
     <div className="max-w-6xl mx-auto py-6 px-4 sm:px-6 lg:px-8 select-none">
@@ -66,13 +92,20 @@ export const MyPlanView: React.FC = () => {
       {/* Editorial Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 pb-4 border-b border-white/5">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="px-2.5 py-0.5 bg-gradient-to-r from-[#e11d48] to-[#ff2d55] text-white text-[10px] font-black uppercase tracking-wider rounded-full shadow-md shadow-rose-950/40">
               Personalized Timetable
             </span>
-            <span className="text-xs text-rose-300/80 font-handwritten text-base">
-              tactile weekly planner
-            </span>
+            {isGoogleCalendarConnected ? (
+              <span className="px-2.5 py-0.5 bg-emerald-950/80 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold rounded-full flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3" />
+                <span>Google Calendar Auto-Sync Active</span>
+              </span>
+            ) : (
+              <span className="text-xs text-rose-300/80 font-handwritten text-base">
+                tactile weekly planner
+              </span>
+            )}
           </div>
           <h2 className="font-editorial text-3xl sm:text-4xl font-bold text-white mt-1">
             My Campus Plan
@@ -82,43 +115,94 @@ export const MyPlanView: React.FC = () => {
           </p>
         </div>
 
-        {/* Action Buttons: Sync to Google Calendar & Plot on Map */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        {/* Action Buttons: Direct Google Calendar Sync, .ics Export & Map */}
+        <div className="flex flex-wrap items-center gap-2">
           <button
-            onClick={handleExportToCalendar}
-            className="px-4 py-2 bg-[#171422] hover:bg-[#201a30] text-rose-200 border border-rose-500/30 rounded-full text-xs font-semibold flex items-center gap-2 shadow transition-all cursor-pointer"
-            title="Export all going events & lectures as .ics for Google Calendar"
+            type="button"
+            onClick={handleDirectGoogleSync}
+            disabled={isSyncingCalendar}
+            className="px-4 py-2 bg-gradient-to-r from-[#e11d48] to-[#ff2d55] hover:brightness-110 disabled:opacity-60 text-white rounded-full text-xs font-bold flex items-center gap-2 shadow-lg shadow-rose-950/40 transition-all cursor-pointer"
+            title={
+              isGoogleCalendarConnected
+                ? 'Push all committed events & recurring lectures to your Google Calendar'
+                : 'Connect your FLAME Google Calendar to auto-sync your plan'
+            }
           >
-            <CalendarPlus className="w-4 h-4 text-rose-400" />
-            <span>Sync to Google Calendar</span>
+            {isSyncingCalendar ? (
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <CalendarPlus className="w-4 h-4" />
+            )}
+            <span>
+              {isSyncingCalendar
+                ? 'Syncing Calendar...'
+                : isGoogleCalendarConnected
+                  ? 'Sync Now to Google Calendar'
+                  : 'Connect & Sync Google Calendar'}
+            </span>
+          </button>
+
+          {isGoogleCalendarConnected && (
+            <button
+              type="button"
+              onClick={disconnectGoogleCalendar}
+              className="px-3 py-2 bg-[#171422] hover:bg-[#221c2f] text-neutral-400 hover:text-white border border-white/10 rounded-full text-xs font-medium transition-all cursor-pointer"
+              title="Disconnect Google Calendar direct sync"
+            >
+              Disconnect
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={handleExportIcs}
+            className="px-3.5 py-2 bg-[#171422] hover:bg-[#201a30] text-rose-200 border border-rose-500/30 rounded-full text-xs font-semibold flex items-center gap-1.5 shadow transition-all cursor-pointer"
+            title="Download full schedule as .ics file for Google, Apple, or Outlook Calendar"
+          >
+            <Download className="w-3.5 h-3.5 text-rose-400" />
+            <span>Download .ics</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setCurrentTab('campus-map')}
-            className="px-4 py-2 bg-white/5 hover:bg-white/10 text-neutral-200 border border-white/10 rounded-full text-xs font-semibold flex items-center gap-2 shadow transition-all"
+            className="px-3.5 py-2 bg-white/5 hover:bg-white/10 text-neutral-200 border border-white/10 rounded-full text-xs font-semibold flex items-center gap-1.5 shadow transition-all cursor-pointer"
           >
             <Map className="w-4 h-4 text-[#ff2d55]" />
-            <span>Plot Stops on Campus Map</span>
+            <span>Plot on Map</span>
           </button>
         </div>
       </div>
 
       {/* Sync feedback notification banner */}
-      {syncMessage && (
-        <div className="p-4 mb-6 bg-rose-950/40 border border-rose-500/40 rounded-2xl text-xs text-rose-200 flex items-center justify-between gap-3 animate-fade-in">
-          <div className="flex items-center gap-2">
+      {activeBannerText && (
+        <div className="p-4 mb-6 bg-rose-950/40 border border-rose-500/40 rounded-2xl text-xs text-rose-200 flex flex-wrap items-center justify-between gap-3 animate-fade-in">
+          <div className="flex items-center gap-2 flex-1 min-w-[220px]">
             <CalendarPlus className="w-4 h-4 text-rose-400 shrink-0" />
-            <span>{syncMessage}</span>
+            <span>{activeBannerText}</span>
           </div>
-          <a
-            href="https://calendar.google.com/calendar/u/0/r/settings/export"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-3 py-1 bg-gradient-to-r from-[#e11d48] to-[#ff2d55] text-white rounded-full text-xs font-bold flex items-center gap-1 whitespace-nowrap shadow-xs"
-          >
-            <span>Open Google Calendar</span>
-            <ExternalLink className="w-3 h-3" />
-          </a>
+          <div className="flex items-center gap-2">
+            <a
+              href={syncMessage ? 'https://calendar.google.com/calendar/u/0/r/settings/export' : 'https://calendar.google.com/calendar/u/0/r'}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1 bg-gradient-to-r from-[#e11d48] to-[#ff2d55] text-white rounded-full text-xs font-bold flex items-center gap-1 whitespace-nowrap shadow-xs"
+            >
+              <span>Open Google Calendar</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                setSyncMessage('');
+                clearCalendarSyncStatus();
+              }}
+              className="p-1 text-rose-300 hover:text-white cursor-pointer"
+              aria-label="Dismiss calendar notice"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -205,9 +289,21 @@ export const MyPlanView: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 text-xs text-neutral-400">
-                        <MapPin className="w-3.5 h-3.5 text-rose-400" />
-                        <span>{cls.room || cls.venueZone}</span>
+                      <div className="flex flex-wrap items-center gap-2.5 text-xs text-neutral-400">
+                        <div className="flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-rose-400" />
+                          <span>{cls.room || cls.venueZone}</span>
+                        </div>
+                        <a
+                          href={getClassGoogleCalendarUrl(cls)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2.5 py-1 bg-white/5 hover:bg-white/10 border border-white/10 rounded-full text-rose-300 text-[11px] font-semibold flex items-center gap-1 shadow-xs transition-colors"
+                          title="Add recurring weekly lecture to Google Calendar"
+                        >
+                          <CalendarPlus className="w-3 h-3 text-rose-400" />
+                          <span>Add Weekly to Cal</span>
+                        </a>
                       </div>
                     </div>
                   ))}
