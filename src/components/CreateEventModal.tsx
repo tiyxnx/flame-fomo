@@ -29,7 +29,9 @@ import {
   Upload,
   Trash2,
   Phone,
-  Search
+  Search,
+  Camera,
+  Check
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
@@ -70,6 +72,9 @@ function parseEligibilityDefaults(eventToEdit: EventItem | null) {
     .replace(/\[START_DATE:\s*[^\]]+\]/g, '')
     .replace(/\[END_DATE:\s*[^\]]+\]/g, '')
     .replace(/\[PUBLISH_AT:\s*[^\]]+\]/g, '')
+    .replace(/\[PHOTO_COV:\s*[^\]]+\]/g, '')
+    .replace(/\[PHOTOBOOTH_COLLAB\]/g, '')
+    .replace(/\[PHOTOBOOTH_NOTE:\s*[^\]]+\]/g, '')
     .trim();
 
   if (!cleanReq || cleanReq.toLowerCase().includes('open to all') || cleanReq.toLowerCase() === 'all') {
@@ -227,6 +232,20 @@ const CreateEventModalForm: React.FC = () => {
   const [publishMode, setPublishMode] = useState<'now' | 'schedule'>(initialScheduleDefaults.mode);
   const [scheduledDate, setScheduledDate] = useState<string>(initialScheduleDefaults.date);
   const [scheduledTime, setScheduledTime] = useState<string>(initialScheduleDefaults.time);
+  const [photographyCoverage, setPhotographyCoverage] = useState<'covering' | 'not_covering' | ''>(() => {
+    if (eventToEdit?.photography_coverage) return eventToEdit.photography_coverage;
+    const tag = eventToEdit?.requirements_eligibility?.match(/\[PHOTO_COV:\s*([^\]]+)\]/)?.[1]?.trim();
+    return tag === 'covering' || tag === 'not_covering' ? tag : '';
+  });
+  const [photoboothCollab, setPhotoboothCollab] = useState<boolean>(() =>
+    Boolean(eventToEdit?.photobooth_collab || eventToEdit?.requirements_eligibility?.includes('[PHOTOBOOTH_COLLAB]'))
+  );
+  const [photoboothCollabNote, setPhotoboothCollabNote] = useState<string>(
+    () =>
+      eventToEdit?.photobooth_collab_note ||
+      eventToEdit?.requirements_eligibility?.match(/\[PHOTOBOOTH_NOTE:\s*([^\]]+)\]/)?.[1]?.trim() ||
+      ''
+  );
   const [errorMsg, setErrorMsg] = useState('');
 
   const isAllSelected = selectedCohorts.includes('All') || (ALL_COHORTS.length > 0 && ALL_COHORTS.every((c) => selectedCohorts.includes(c)));
@@ -509,6 +528,18 @@ const CreateEventModalForm: React.FC = () => {
       return;
     }
 
+    if (itemType === 'event') {
+      if (photographyCoverage) {
+        eligibilityWithFlag = `${eligibilityWithFlag} [PHOTO_COV: ${photographyCoverage}]`.trim();
+      }
+      if (photoboothCollab) {
+        eligibilityWithFlag = `${eligibilityWithFlag} [PHOTOBOOTH_COLLAB]`.trim();
+        if (photoboothCollabNote.trim()) {
+          eligibilityWithFlag = `${eligibilityWithFlag} [PHOTOBOOTH_NOTE: ${photoboothCollabNote.trim()}]`.trim();
+        }
+      }
+    }
+
     let publishAtIso: string | undefined;
     if (publishMode === 'schedule') {
       if (!scheduledDate || !scheduledTime) {
@@ -567,6 +598,12 @@ const CreateEventModalForm: React.FC = () => {
         is_tentative: isTentative,
         tentative_note: tentativeNote.trim() || undefined,
         registration_fee: registrationFee.trim() || undefined,
+        photography_coverage: itemType === 'event' ? photographyCoverage || undefined : undefined,
+        photobooth_collab: itemType === 'event' ? photoboothCollab : false,
+        photobooth_collab_note:
+          itemType === 'event' && photoboothCollab && photoboothCollabNote.trim()
+            ? photoboothCollabNote.trim()
+            : undefined,
       });
     } else {
       // RATE LIMIT CHECK FOR NEW POSTS
@@ -605,6 +642,12 @@ const CreateEventModalForm: React.FC = () => {
         is_tentative: isTentative,
         tentative_note: tentativeNote.trim() || undefined,
         registration_fee: registrationFee.trim() || undefined,
+        photography_coverage: itemType === 'event' ? photographyCoverage || undefined : undefined,
+        photobooth_collab: itemType === 'event' ? photoboothCollab : false,
+        photobooth_collab_note:
+          itemType === 'event' && photoboothCollab && photoboothCollabNote.trim()
+            ? photoboothCollabNote.trim()
+            : undefined,
       });
 
       if (res && !res.success) {
@@ -630,7 +673,7 @@ const CreateEventModalForm: React.FC = () => {
   const rateLimit = checkUserPostLimit(user?.flame_email);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fade-in select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fade-in">
       <div 
         className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-[#131017] text-[#f4f3f6] rounded-xl shadow-2xl border border-[#2b2438] p-5 sm:p-8"
         style={{
@@ -748,8 +791,8 @@ const CreateEventModalForm: React.FC = () => {
           
           {/* 1. Title */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
-              {itemType === 'application' ? 'Application / Role Title' : 'Event Title'} <span className="text-[#c93b2b]">*</span>
+            <label className="block text-xs font-bold uppercase tracking-wider text-neutral-200 mb-1">
+              {itemType === 'application' ? 'Application / Role Title' : 'Event Title'} <span className="text-[#ff6b8b]">*</span>
             </label>
             <input
               type="text"
@@ -764,11 +807,11 @@ const CreateEventModalForm: React.FC = () => {
           {/* Categories: Multi-select */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700">
-                Categories <span className="text-[#c93b2b]">*</span>{' '}
-                <span className="text-[11px] font-normal normal-case text-neutral-500">(choose all that apply)</span>
+              <label className="block text-xs font-bold uppercase tracking-wider text-neutral-200">
+                Categories <span className="text-[#ff6b8b]">*</span>{' '}
+                <span className="text-[11px] font-normal normal-case text-neutral-300">(choose all that apply)</span>
               </label>
-              <span className="text-[11px] text-neutral-500 font-medium">
+              <span className="text-[11px] text-neutral-300 font-medium">
                 {selectedCategories.length} selected
               </span>
             </div>
@@ -803,8 +846,8 @@ const CreateEventModalForm: React.FC = () => {
             {/* Start Date / End Date row */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
-                  Start Date <span className="text-[#c93b2b]">*</span>
+                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-200 mb-1">
+                  Start Date <span className="text-[#ff6b8b]">*</span>
                 </label>
                 <input
                   type="date"
@@ -821,7 +864,7 @@ const CreateEventModalForm: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1 flex items-center gap-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-200 mb-1 flex items-center gap-1.5">
                   <span>End Date</span>
                   {startDate !== endDate && endDate && (
                     <span className="text-[9px] bg-rose-100 text-rose-700 border border-rose-200 px-1.5 py-0.5 rounded-full font-semibold normal-case">
@@ -836,14 +879,14 @@ const CreateEventModalForm: React.FC = () => {
                   onChange={(e) => setEndDate(e.target.value)}
                   className="w-full px-3 py-2 bg-white border border-[#d6cbb0] rounded-sm text-xs text-neutral-900"
                 />
-                <p className="text-[10px] text-neutral-500 mt-0.5">Leave same as start for single-day</p>
+                <p className="text-[11px] text-neutral-300 mt-0.5">Leave same as start for single-day</p>
               </div>
             </div>
 
             {/* Time row */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
+                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-200 mb-1">
                   Start Time
                 </label>
                 <input
@@ -855,7 +898,7 @@ const CreateEventModalForm: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
+                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-200 mb-1">
                   End Time
                 </label>
                 <input
@@ -1262,8 +1305,8 @@ const CreateEventModalForm: React.FC = () => {
 
           {/* 4. Organizer */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
-              {itemType === 'application' ? 'Club / Student Organization' : 'Organizer / Student Club'} <span className="text-[#c93b2b]">*</span>
+            <label className="block text-xs font-bold uppercase tracking-wider text-neutral-200 mb-1">
+              {itemType === 'application' ? 'Club / Student Organization' : 'Organizer / Student Club'} <span className="text-[#ff6b8b]">*</span>
             </label>
             <input
               type="text"
@@ -1612,8 +1655,8 @@ const CreateEventModalForm: React.FC = () => {
 
           {/* 5. Description */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
-              {itemType === 'application' ? 'Role Overview & Requirements' : 'Description'} <span className="text-[#c93b2b]">*</span>
+            <label className="block text-xs font-bold uppercase tracking-wider text-neutral-200 mb-1">
+              {itemType === 'application' ? 'Role Overview & Requirements' : 'Description'} <span className="text-[#ff6b8b]">*</span>
             </label>
             <textarea
               rows={3}
@@ -1686,6 +1729,127 @@ const CreateEventModalForm: React.FC = () => {
               </div>
             )}
           </div>
+
+          {/* 6b. Photography Club Coverage & Photobooth Collaboration */}
+          {itemType === 'event' && (
+            <div className="p-4 bg-[#181420] border border-[#322942] rounded-xl space-y-3 text-left">
+              <div>
+                <label className="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-1.5">
+                  <Camera className="w-4 h-4 text-[#ff4d6d]" />
+                  <span>Photography Club Coverage &amp; Photobooth</span>
+                </label>
+                <p className="text-xs text-[#cfc6da] mt-0.5">
+                  Tick whether the Photography Club is covering this event, and whether a Photobooth is set up in collaboration.
+                </p>
+              </div>
+
+              {/* Coverage status options (checkboxes) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={photographyCoverage === 'covering'}
+                  onClick={() =>
+                    setPhotographyCoverage(photographyCoverage === 'covering' ? '' : 'covering')
+                  }
+                  className={`p-3 rounded-xl border text-left flex items-start gap-2.5 transition-all cursor-pointer ${
+                    photographyCoverage === 'covering'
+                      ? 'bg-[#1f2937] border-sky-400 text-white shadow-sm'
+                      : 'bg-[#110e17] border-[#2e263b] text-neutral-200 hover:border-white/30'
+                  }`}
+                >
+                  <span
+                    className={`w-5 h-5 mt-0.5 rounded flex items-center justify-center border shrink-0 ${
+                      photographyCoverage === 'covering'
+                        ? 'bg-sky-500 border-sky-400 text-white'
+                        : 'border-neutral-400 bg-[#0c0a10]'
+                    }`}
+                  >
+                    {photographyCoverage === 'covering' && <Check className="w-3.5 h-3.5" />}
+                  </span>
+                  <div>
+                    <div className="text-xs font-bold">Photography Club is covering this event</div>
+                    <div className="text-[11px] text-[#b9b0c7] mt-0.5">
+                      Official event photos will be captured
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={photographyCoverage === 'not_covering'}
+                  onClick={() =>
+                    setPhotographyCoverage(photographyCoverage === 'not_covering' ? '' : 'not_covering')
+                  }
+                  className={`p-3 rounded-xl border text-left flex items-start gap-2.5 transition-all cursor-pointer ${
+                    photographyCoverage === 'not_covering'
+                      ? 'bg-[#251b26] border-amber-400 text-white shadow-sm'
+                      : 'bg-[#110e17] border-[#2e263b] text-neutral-200 hover:border-white/30'
+                  }`}
+                >
+                  <span
+                    className={`w-5 h-5 mt-0.5 rounded flex items-center justify-center border shrink-0 ${
+                      photographyCoverage === 'not_covering'
+                        ? 'bg-amber-400 border-amber-300 text-neutral-950'
+                        : 'border-neutral-400 bg-[#0c0a10]'
+                    }`}
+                  >
+                    {photographyCoverage === 'not_covering' && <Check className="w-3.5 h-3.5" />}
+                  </span>
+                  <div>
+                    <div className="text-xs font-bold">Photography Club is not covering this event</div>
+                    <div className="text-[11px] text-[#b9b0c7] mt-0.5">
+                      No official Photography Club coverage scheduled
+                    </div>
+                  </div>
+                </button>
+              </div>
+
+              {/* Photobooth collaboration tick */}
+              <div className="pt-2 border-t border-[#2c233a] space-y-2">
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={photoboothCollab}
+                  onClick={() => setPhotoboothCollab(!photoboothCollab)}
+                  className={`w-full p-3 rounded-xl border text-left flex items-center justify-between gap-2.5 transition-all cursor-pointer ${
+                    photoboothCollab
+                      ? 'bg-[#221629] border-[#ff4d6d] text-white'
+                      : 'bg-[#110e17] border-[#2e263b] text-neutral-200 hover:border-white/30'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className={`w-5 h-5 rounded flex items-center justify-center border shrink-0 ${
+                        photoboothCollab
+                          ? 'bg-[#ff2d55] border-[#ff4d6d] text-white'
+                          : 'border-neutral-400 bg-[#0c0a10]'
+                      }`}
+                    >
+                      {photoboothCollab && <Check className="w-3.5 h-3.5" />}
+                    </span>
+                    <div>
+                      <div className="text-xs font-bold">Photobooth is in collaboration</div>
+                      <div className="text-[11px] text-[#b9b0c7]">
+                        Check this if there is a collaborative photobooth booth/setup at the event
+                      </div>
+                    </div>
+                  </div>
+                </button>
+
+                {photoboothCollab && (
+                  <input
+                    type="text"
+                    placeholder="Optional collaborator note (e.g. Photobooth with Photography Club & Visual Arts)"
+                    value={photoboothCollabNote}
+                    onChange={(e) => setPhotoboothCollabNote(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#0e0c12] border border-[#352c45] rounded-lg text-xs text-white placeholder-[#9489a6] focus:outline-none focus:border-[#ff4d6d]"
+                  />
+                )}
+              </div>
+            </div>
+          )}
 
           {/* 7. Event Poster / Flyer (File Upload Only) */}
           <div className="p-3.5 bg-white border-2 border-[#e4d9c4] rounded-sm space-y-3 font-sans-ui">

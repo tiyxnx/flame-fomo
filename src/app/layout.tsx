@@ -1,5 +1,12 @@
 import type { Metadata } from 'next';
-import { Playfair_Display, Inter, Patrick_Hand, Exo_2 } from 'next/font/google';
+import {
+  Playfair_Display,
+  Inter,
+  Patrick_Hand,
+  Exo_2,
+  Lexend,
+  Atkinson_Hyperlegible,
+} from 'next/font/google';
 import './globals.css';
 import { AppProvider } from '@/context/AppContext';
 
@@ -30,6 +37,19 @@ const exo2 = Exo_2({
   display: 'swap',
 });
 
+const lexend = Lexend({
+  subsets: ['latin'],
+  variable: '--font-lexend',
+  display: 'swap',
+});
+
+const atkinson = Atkinson_Hyperlegible({
+  weight: ['400', '700'],
+  subsets: ['latin'],
+  variable: '--font-atkinson',
+  display: 'swap',
+});
+
 export const metadata: Metadata = {
   title: 'FLAME For You | Campus Event Discovery & Planner',
   description: 'A tactile, scrapbook-inspired mobile-first campus discovery and scheduling planner for FLAME University.',
@@ -55,7 +75,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${playfair.variable} ${inter.variable} ${patrickHand.variable} ${exo2.variable} h-full antialiased`}
+      className={`${playfair.variable} ${inter.variable} ${patrickHand.variable} ${exo2.variable} ${lexend.variable} ${atkinson.variable} h-full antialiased`}
     >
       <head>
         <link rel="icon" type="image/png" sizes="512x512" href="/icon.png?v=20261028b" />

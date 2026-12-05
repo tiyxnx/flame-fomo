@@ -28,7 +28,7 @@ import {
   X
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { GoogleCalendarImportBox } from './GoogleCalendarImportBox';
+import { UnavailabilityInputBox } from './UnavailabilityInputBox';
 
 interface OnboardingModalProps {
   isMandatory?: boolean;
@@ -72,16 +72,19 @@ const OnboardingModalForm: React.FC<OnboardingModalFormProps> = ({
   closeOnboarding,
   updateProfile,
 }) => {
-  const { pendingCalendarImportCandidates } = useApp();
-  const [manualStep, setManualStep] = useState<number | null>(null);
-  const step = manualStep ?? (pendingCalendarImportCandidates && pendingCalendarImportCandidates.length > 0 ? 4 : 1);
-  const setStep = (nextStep: number) => setManualStep(nextStep);
+  const [step, setStep] = useState<number>(1);
   const [academicYear, setAcademicYear] = useState<AcademicYear>(user.academic_year || 'UG2');
   const [preferences, setPreferences] = useState<EventCategory[]>(
     user.category_preferences || []
   );
   const [timetable, setTimetable] = useState<ClassScheduleItem[]>(
     user.academic_timetable || []
+  );
+  const [unavailabilityNote, setUnavailabilityNote] = useState<string>(
+    user.unavailability_note || ''
+  );
+  const [unavailabilityImage, setUnavailabilityImage] = useState<string | undefined>(
+    user.unavailability_image
   );
 
   // New class form state
@@ -132,6 +135,8 @@ const OnboardingModalForm: React.FC<OnboardingModalFormProps> = ({
       academic_year: academicYear,
       category_preferences: preferences,
       academic_timetable: timetable,
+      unavailability_note: unavailabilityNote,
+      unavailability_image: unavailabilityImage,
       quiz_completed: true,
     });
 
@@ -155,7 +160,7 @@ const OnboardingModalForm: React.FC<OnboardingModalFormProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fade-in select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fade-in">
       <div 
         className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-[#131017] text-[#f4f3f6] rounded-xl shadow-2xl border border-[#2b2438] p-6 sm:p-8"
         style={{
@@ -489,25 +494,19 @@ const OnboardingModalForm: React.FC<OnboardingModalFormProps> = ({
             </div>
             )}
 
-            {/* Sync / Import from Google Calendar or .ics */}
-            <GoogleCalendarImportBox
+            {/* Paragraph or Schedule Image Unavailability Updater */}
+            <UnavailabilityInputBox
               existingClasses={timetable}
-              returnTab="home"
-              onBeforeOAuthRedirect={() => {
-                updateProfile({
-                  academic_year: academicYear,
-                  category_preferences: preferences,
-                  academic_timetable: timetable,
-                });
+              savedNote={unavailabilityNote}
+              savedImage={unavailabilityImage || ''}
+              onSaveNoteOnly={(note, img) => {
+                setUnavailabilityNote(note);
+                setUnavailabilityImage(img);
               }}
-              onImportClasses={(merged) => {
-                setStep(4);
-                setTimetable(merged);
-                updateProfile({
-                  academic_year: academicYear,
-                  category_preferences: preferences,
-                  academic_timetable: merged,
-                });
+              onApplySchedule={({ mergedClasses, unavailabilityNote: nextNote, unavailabilityImage: nextImg }) => {
+                setTimetable(mergedClasses);
+                setUnavailabilityNote(nextNote);
+                setUnavailabilityImage(nextImg);
               }}
             />
 

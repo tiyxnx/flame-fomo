@@ -150,7 +150,7 @@ export const HomeView: React.FC = () => {
   }, [hasPersonalizationSignals, user, selectedQuickCategory, searchQuery, isClockReady, clockTodayStr, publishedEvents, favouriteEventIds, anchorEventIds]);
 
   return (
-    <div className="max-w-7xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 select-none">
+    <div className="max-w-7xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
       
       {/* Hero Section matching Image 2 with Enclosed Dark Container & Crimson Ambient Glow */}
       <div className="relative mb-8 rounded-3xl bg-[#131017] border border-white/5 p-6 sm:p-10 overflow-hidden shadow-2xl">

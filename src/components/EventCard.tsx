@@ -14,7 +14,8 @@ import {
   Trash2,
   MessageSquare,
   Sparkles,
-  AlertTriangle
+  AlertTriangle,
+  Camera
 } from 'lucide-react';
 import { getEventSavedCount } from '@/lib/constants';
 import { formatEventDateRange, isMultiDayEvent, getEffectiveEventStatus } from '@/lib/dateUtils';
@@ -128,7 +129,7 @@ export const EventCard: React.FC<EventCardProps> = ({
   return (
     <div
       onClick={() => openEventDetail(event)}
-      className={`group relative polaroid-card ${tiltClass} p-3.5 sm:p-4 text-white cursor-pointer select-none transition-all duration-300 ${
+      className={`group relative polaroid-card ${tiltClass} p-3.5 sm:p-4 text-white cursor-pointer transition-all duration-300 ${
         applyGrayscaleFilter ? 'filter grayscale contrast-90 opacity-70' : ''
       }`}
     >
@@ -353,6 +354,33 @@ export const EventCard: React.FC<EventCardProps> = ({
             </>
           )}
         </div>
+
+        {/* Photography Club Coverage & Photobooth Badges */}
+        {(event.photography_coverage || event.photobooth_collab) && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {event.photography_coverage === 'covering' && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-200 bg-sky-950/75 border border-sky-400/50 px-2 py-0.5 rounded-full">
+                <Camera className="w-3 h-3 shrink-0" />
+                <span>Photo Club Covering</span>
+              </span>
+            )}
+            {event.photography_coverage === 'not_covering' && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-200 bg-[#221c2c] border border-white/20 px-2 py-0.5 rounded-full">
+                <Camera className="w-3 h-3 shrink-0 opacity-70" />
+                <span>No Photo Club Coverage</span>
+              </span>
+            )}
+            {event.photobooth_collab && (
+              <span
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-200 bg-amber-950/70 border border-amber-400/50 px-2 py-0.5 rounded-full"
+                title={event.photobooth_collab_note || 'Photobooth in collaboration'}
+              >
+                <Sparkles className="w-3 h-3 shrink-0" />
+                <span>Photobooth Collab</span>
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Timetable Schedule Fit / Clash Indicator */}
         {showScheduleIndicator && (

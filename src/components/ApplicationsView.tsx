@@ -12,9 +12,10 @@ import {
   Bookmark, 
   Phone, 
   Plus, 
-  Users, 
+  Users,
   Edit3,
-  FileText
+  FileText,
+  CheckCircle2
 } from 'lucide-react';
 
 const CLOSED_EXPIRED_APP_IDS = new Set([
@@ -140,7 +141,7 @@ export const ApplicationsView: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 select-none">
+    <div className="max-w-7xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
       
       {/* Editorial Header */}
       <div className="relative mb-6 sm:mb-8 pb-6 border-b border-[#26202e]">
@@ -165,9 +166,9 @@ export const ApplicationsView: React.FC = () => {
 
             {/* Verified Deadlines Status Banner */}
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 font-medium text-[11px]">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                Verified Active Calls
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 font-semibold text-[11px]">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span>Verified Active Calls</span>
               </span>
               <span className="text-[#9d93a8] text-[11px]">
                 Only verified member and core committee applications with open deadlines are listed

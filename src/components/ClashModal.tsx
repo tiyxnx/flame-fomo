@@ -12,7 +12,7 @@ export const ClashModal: React.FC = () => {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fade-in">
       <div 
-        className="relative w-full max-w-md bg-[#131017] text-[#f4f3f6] rounded-xl shadow-2xl border border-amber-500/40 p-6 text-center select-none"
+        className="relative w-full max-w-md bg-[#131017] text-[#f4f3f6] rounded-xl shadow-2xl border border-amber-500/40 p-6 text-center"
         style={{
           boxShadow: '0 25px 60px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.06)',
         }}
@@ -40,7 +40,7 @@ export const ClashModal: React.FC = () => {
         {/* Conflict Details Card */}
         <div className="p-3 bg-[#181420] border border-[#2b2438] rounded-lg text-left mb-6 text-xs">
           <div className="flex items-center gap-1.5 font-bold text-amber-300 mb-1">
-            <span className="w-2 h-2 rounded-full bg-amber-400"></span>
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
             <span>Conflict: {clashInfo.conflictTitle}</span>
           </div>
           <div className="flex items-center gap-1.5 text-[#9d93a8]">

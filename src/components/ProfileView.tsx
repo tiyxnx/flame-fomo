@@ -23,17 +23,16 @@ import { isEventPublished, getEffectiveEventStatus } from '@/lib/dateUtils';
 import { useClientClock } from '@/lib/useClientClock';
 import { EventCard } from './EventCard';
 import { EmptyStateScrapbook } from './EmptyStateScrapbook';
-import { GoogleCalendarImportBox } from './GoogleCalendarImportBox';
-import { 
-  BookOpen, 
-  Bookmark, 
-  FileEdit, 
-  Trash2, 
-  Plus, 
-  Check, 
-  Sparkles, 
-  Calendar, 
-  CalendarPlus,
+import { UnavailabilityInputBox } from './UnavailabilityInputBox';
+import {
+  BookOpen,
+  Bookmark,
+  FileEdit,
+  Trash2,
+  Plus,
+  Check,
+  Sparkles,
+  Calendar,
   Clock,
   MapPin,
   Save,
@@ -79,10 +78,6 @@ const ProfileViewContent: React.FC = () => {
     canCreateEvents,
     postedClubs,
     clubName,
-    isGoogleCalendarConnected,
-    isSyncingCalendar,
-    calendarSyncStatus,
-    syncAllToGoogleCalendar,
   } = useApp();
   const { nowMs: clockNowMs, isReady: isClockReady } = useClientClock();
 
@@ -93,6 +88,10 @@ const ProfileViewContent: React.FC = () => {
   const [academicYear, setAcademicYear] = useState<AcademicYear>(user?.academic_year || 'UG2');
   const [preferences, setPreferences] = useState<EventCategory[]>(user?.category_preferences || []);
   const [timetable, setTimetable] = useState<ClassScheduleItem[]>(user?.academic_timetable || []);
+  const [unavailabilityNote, setUnavailabilityNote] = useState<string>(user?.unavailability_note || '');
+  const [unavailabilityImage, setUnavailabilityImage] = useState<string | undefined>(
+    user?.unavailability_image
+  );
 
   // New course input
   const [newCourseName, setNewCourseName] = useState('');
@@ -190,6 +189,8 @@ const ProfileViewContent: React.FC = () => {
       academic_year: academicYear,
       category_preferences: preferences,
       academic_timetable: timetable,
+      unavailability_note: unavailabilityNote,
+      unavailability_image: unavailabilityImage,
     });
     setSavedSuccessMsg('Preferences & timetable saved successfully!');
     try {
@@ -199,7 +200,7 @@ const ProfileViewContent: React.FC = () => {
   };
 
   return (
-    <div className="max-w-6xl mx-auto py-6 px-4 sm:px-6 lg:px-8 select-none">
+    <div className="max-w-6xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
       
       {/* Profile Header Banner */}
       <div className="relative bg-[#131017] border border-[#26202e] rounded-2xl p-6 shadow-xl mb-6">
@@ -537,10 +538,15 @@ const ProfileViewContent: React.FC = () => {
                     key={cls.id}
                     className="flex items-center justify-between p-2.5 bg-[#181420] border border-[#2b2438] rounded-lg text-xs"
                   >
-                    <div className="flex items-center gap-2">
-                      <BookOpen className="w-3.5 h-3.5 text-[#ff2d55]" />
-                      <span className="font-bold text-white">{cls.courseName}</span>
-                      <span className="text-[#8a7f96]">({cls.room || 'No location'})</span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <BookOpen className="w-3.5 h-3.5 text-[#ff2d55] shrink-0" />
+                      <span className="font-bold text-white truncate">{cls.courseName}</span>
+                      <span className="text-[#b9b0c7] truncate">({cls.room || 'Busy'})</span>
+                      {cls.specificDate && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/30 font-mono">
+                          {cls.specificDate}
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-3">
@@ -571,29 +577,42 @@ const ProfileViewContent: React.FC = () => {
               ))}
             </div>
 
-            {/* Import / Sync classes from Google Calendar directly into Website Timetable */}
+            {/* Paragraph or Schedule Image Unavailability Updater */}
             <div className="mb-4">
-              <GoogleCalendarImportBox
+              <UnavailabilityInputBox
                 existingClasses={timetable}
-                returnTab="profile"
-                onBeforeOAuthRedirect={() => {
+                savedNote={unavailabilityNote}
+                savedImage={unavailabilityImage || ''}
+                onSaveNoteOnly={(note, img) => {
+                  setUnavailabilityNote(note);
+                  setUnavailabilityImage(img);
                   updateProfile({
                     academic_year: academicYear,
                     category_preferences: preferences,
                     academic_timetable: timetable,
+                    unavailability_note: note,
+                    unavailability_image: img,
                   });
                 }}
-                onImportClasses={(merged, addedCount) => {
-                  setTimetable(merged);
+                onApplySchedule={({ mergedClasses, addedCount, mode, unavailabilityNote: nextNote, unavailabilityImage: nextImg }) => {
+                  setTimetable(mergedClasses);
+                  setUnavailabilityNote(nextNote);
+                  setUnavailabilityImage(nextImg);
                   updateProfile({
                     academic_year: academicYear,
                     category_preferences: preferences,
-                    academic_timetable: merged,
+                    academic_timetable: mergedClasses,
+                    unavailability_note: nextNote,
+                    unavailability_image: nextImg,
                   });
-                  if (addedCount > 0) {
-                    setSavedSuccessMsg(`Added ${addedCount} class(es) from Google Calendar to your timetable!`);
-                    setTimeout(() => setSavedSuccessMsg(''), 3500);
-                  }
+                  setSavedSuccessMsg(
+                    mode === 'replace'
+                      ? `Updated timetable with ${mergedClasses.length} slot(s)!`
+                      : addedCount > 0
+                        ? `Added ${addedCount} unavailable slot(s) to your timetable!`
+                        : 'Saved your unavailability description & schedule.'
+                  );
+                  setTimeout(() => setSavedSuccessMsg(''), 3500);
                 }}
               />
             </div>
@@ -670,41 +689,11 @@ const ProfileViewContent: React.FC = () => {
               </div>
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                {timetable.length > 0 && (
-                  <button
-                    type="button"
-                    disabled={isSyncingCalendar}
-                    onClick={async () => {
-                      updateProfile({
-                        academic_year: academicYear,
-                        category_preferences: preferences,
-                        academic_timetable: timetable,
-                      });
-                      await syncAllToGoogleCalendar(timetable);
-                    }}
-                    className="px-4 py-2 bg-[#181420] hover:bg-[#221c2b] border border-rose-500/30 text-rose-200 text-xs font-bold rounded-full flex items-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <CalendarPlus className="w-3.5 h-3.5 text-[#ff2d55]" />
-                    <span>
-                      {isSyncingCalendar
-                        ? 'Syncing...'
-                        : isGoogleCalendarConnected
-                          ? 'Sync Timetable to Google Calendar'
-                          : 'Connect & Sync Google Calendar'}
-                    </span>
-                  </button>
-                )}
-                {calendarSyncStatus && (
-                  <span className="text-[11px] text-emerald-300">{calendarSyncStatus}</span>
-                )}
-              </div>
-
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
               <button
                 type="button"
                 onClick={savePreferences}
-                className="px-6 py-2.5 bg-gradient-to-r from-[#ff2d55] to-[#e11d48] hover:brightness-110 text-white text-xs sm:text-sm font-bold rounded-full shadow-[0_0_15px_rgba(255,45,85,0.4)] flex items-center gap-2 ml-auto"
+                className="px-6 py-2.5 bg-gradient-to-r from-[#ff2d55] to-[#e11d48] hover:brightness-110 text-white text-xs sm:text-sm font-bold rounded-full shadow-[0_0_15px_rgba(255,45,85,0.4)] flex items-center gap-2 ml-auto cursor-pointer"
               >
                 <Save className="w-4 h-4" />
                 <span>Save</span>

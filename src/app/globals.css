@@ -11,18 +11,29 @@
     --c-flame-red: #ff2d55;
     --c-flame-crimson: #e11d48;
     --c-corkboard: #0c0a0e;
+    --a11y-focus-ring: #fbbf24;
   }
 
   body {
-    background-color: #0c0a0e;
+    background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     min-height: 100vh;
     overflow-x: hidden;
+    text-rendering: optimizeLegibility;
+    line-height: 1.55;
+  }
+
+  /* High-visibility keyboard & tracking focus ring everywhere */
+  :focus-visible {
+    outline: 3px solid var(--a11y-focus-ring) !important;
+    outline-offset: 2px !important;
   }
 }
 
-/* Typography Helpers */
+/* ========================================================================== */
+/* Typography Helpers                                                         */
+/* ========================================================================== */
 .font-editorial {
   font-family: var(--font-playfair), Georgia, serif;
 }
@@ -33,24 +44,23 @@
 
 .font-handwritten {
   font-family: var(--font-handwritten), cursive, sans-serif;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.025em;
 }
 
 .font-display-hero {
-  font-family: var(--font-exo2), 'Eurostile', -apple-system, sans-serif;
-  font-style: italic;
+  font-family: var(--font-exo2), -apple-system, sans-serif;
   font-weight: 900;
   text-transform: uppercase;
   display: inline-block;
-  transform: scaleX(1.28) skewX(-6deg);
+  transform: scaleX(1.06) skewX(-2deg);
   transform-origin: left center;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
 }
 
 /* Scrapbook Background Textures */
 .bg-scrapbook-board {
   background-color: #0c0a0e;
-  background-image: 
+  background-image:
     radial-gradient(rgba(244, 63, 94, 0.08) 1.2px, transparent 1.2px),
     radial-gradient(rgba(255, 255, 255, 0.03) 1px, #0c0a0e 1px);
   background-size: 26px 26px;
@@ -76,8 +86,8 @@
 .polaroid-card {
   background-color: #15121b;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
     0 4px 20px -2px rgba(0, 0, 0, 0.5),
     0 0 0 1px rgba(225, 29, 72, 0.1);
   transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.25s ease, border-color 0.25s ease;
@@ -85,31 +95,31 @@
 
 .polaroid-card:hover {
   transform: translateY(-4px) scale(1.015);
-  border-color: rgba(255, 45, 85, 0.35);
-  box-shadow: 
+  border-color: rgba(255, 45, 85, 0.45);
+  box-shadow:
     0 12px 30px -4px rgba(0, 0, 0, 0.7),
     0 0 24px -2px rgba(225, 29, 72, 0.25);
   z-index: 10;
 }
 
-/* Subtle organic collage tilts (1-3 degrees) */
+/* Subtle organic collage tilts (1-1.7 deg for calm readability) */
 .tilt-1 {
-  transform: rotate(1.2deg);
+  transform: rotate(0.9deg);
 }
 
 .tilt-2 {
-  transform: rotate(2.4deg);
+  transform: rotate(1.6deg);
 }
 
 .tilt-n1 {
-  transform: rotate(-1.5deg);
+  transform: rotate(-1deg);
 }
 
 .tilt-n2 {
-  transform: rotate(-2.6deg);
+  transform: rotate(-1.7deg);
 }
 
-/* Scrapbook Washi Tape Motifs (Translucent Midnight Tapes) */
+/* Scrapbook Washi Tape Motifs */
 .tape-top {
   position: absolute;
   top: -10px;
@@ -161,7 +171,7 @@
   height: 14px;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #ff4d6d, #be123c 75%);
-  box-shadow: 
+  box-shadow:
     0 3px 6px rgba(0, 0, 0, 0.6),
     inset 0 1px 1px rgba(255, 255, 255, 0.6),
     0 0 8px rgba(244, 63, 94, 0.4);
@@ -179,15 +189,15 @@
   gap: 4px;
   padding: 3px 10px;
   border: 1.5px dashed #ff2d55;
-  color: #ff6b8b;
-  background-color: rgba(225, 29, 72, 0.15);
+  color: #ff9cb0;
+  background-color: rgba(136, 19, 55, 0.85);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   font-size: 0.72rem;
   border-radius: 4px;
-  transform: rotate(-2deg);
-  box-shadow: 0 2px 8px rgba(225, 29, 72, 0.2);
+  transform: rotate(-1.5deg);
+  box-shadow: 0 2px 8px rgba(225, 29, 72, 0.25);
 }
 
 /* Red Cancelled Stamp */
@@ -195,15 +205,15 @@
   position: absolute;
   top: 45%;
   left: 50%;
-  transform: translate(-50%, -50%) rotate(-18deg);
+  transform: translate(-50%, -50%) rotate(-12deg);
   padding: 8px 24px;
   border: 3px solid #ff2d55;
-  color: #ff4d6d;
-  background-color: rgba(26, 11, 16, 0.92);
+  color: #ff9cb0;
+  background-color: rgba(26, 11, 16, 0.94);
   font-family: var(--font-playfair), Georgia, serif;
   font-weight: 900;
   text-transform: uppercase;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   font-size: 1.3rem;
   border-radius: 6px;
   box-shadow: 0 4px 16px rgba(255, 45, 85, 0.4);
@@ -236,10 +246,272 @@
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(244, 63, 94, 0.3);
+  background: rgba(244, 63, 94, 0.35);
   border-radius: 9999px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(244, 63, 94, 0.6);
+  background: rgba(244, 63, 94, 0.65);
+}
+
+/* ========================================================================== */
+/* ACCESSIBILITY MODES (Dyslexia, Color Blindness, Text Scale, Warm Paper)    */
+/* ========================================================================== */
+
+html[data-font="lexend"] body,
+html[data-font="lexend"] .font-sans-ui,
+html[data-font="lexend"] .font-editorial,
+html[data-font="lexend"] .font-handwritten,
+html[data-font="lexend"] .font-display-hero {
+  font-family: var(--font-lexend), Verdana, Arial, sans-serif !important;
+  font-style: normal !important;
+}
+
+html[data-font="atkinson"] body,
+html[data-font="atkinson"] .font-sans-ui,
+html[data-font="atkinson"] .font-editorial,
+html[data-font="atkinson"] .font-handwritten,
+html[data-font="atkinson"] .font-display-hero {
+  font-family: var(--font-atkinson), var(--font-lexend), Verdana, Arial, sans-serif !important;
+  font-style: normal !important;
+}
+
+html[data-text-scale="large"] {
+  font-size: 112.5%;
+}
+
+html[data-text-scale="xlarge"] {
+  font-size: 125%;
+}
+
+html[data-dyslexia="true"] body,
+html[data-dyslexia="true"] p,
+html[data-dyslexia="true"] li,
+html[data-dyslexia="true"] span,
+html[data-dyslexia="true"] label,
+html[data-dyslexia="true"] input,
+html[data-dyslexia="true"] textarea,
+html[data-dyslexia="true"] select,
+html[data-dyslexia="true"] button {
+  letter-spacing: 0.04em !important;
+  word-spacing: 0.14em !important;
+  line-height: 1.65 !important;
+  font-style: normal !important;
+}
+
+html[data-dyslexia="true"] .font-display-hero {
+  transform: none !important;
+  font-style: normal !important;
+  letter-spacing: 0.04em !important;
+}
+
+html[data-dyslexia="true"] .tilt-1,
+html[data-dyslexia="true"] .tilt-2,
+html[data-dyslexia="true"] .tilt-n1,
+html[data-dyslexia="true"] .tilt-n2,
+html[data-dyslexia="true"] .stamp-urgent {
+  transform: none !important;
+}
+
+html[data-dyslexia="true"] .polaroid-card:hover {
+  transform: none !important;
+}
+
+html[data-dyslexia="true"] * {
+  user-select: text !important;
+}
+
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* 1. Red-Green Color Vision Safe (Okabe-Ito Blue vs Orange) */
+html[data-cvd="deuteranopia"] {
+  --a11y-focus-ring: #38bdf8;
+  --c-flame-red: #ea580c;
+  --c-flame-crimson: #c2410c;
+}
+
+html[data-cvd="deuteranopia"] .text-emerald-300,
+html[data-cvd="deuteranopia"] .text-emerald-400,
+html[data-cvd="deuteranopia"] .text-emerald-200 {
+  color: #7dd3fc !important;
+}
+
+html[data-cvd="deuteranopia"] .bg-emerald-500,
+html[data-cvd="deuteranopia"] .bg-emerald-600 {
+  background-color: #0284c7 !important;
+}
+
+html[data-cvd="deuteranopia"] [class*="bg-emerald-950"] {
+  background-color: rgba(7, 89, 133, 0.8) !important;
+}
+
+html[data-cvd="deuteranopia"] [class*="border-emerald-"] {
+  border-color: rgba(56, 189, 248, 0.7) !important;
+}
+
+html[data-cvd="deuteranopia"] .text-\[\#ff2d55\],
+html[data-cvd="deuteranopia"] .text-\[\#ff4d6d\],
+html[data-cvd="deuteranopia"] .text-rose-300,
+html[data-cvd="deuteranopia"] .text-rose-400,
+html[data-cvd="deuteranopia"] .text-red-400 {
+  color: #fb923c !important;
+}
+
+html[data-cvd="deuteranopia"] .bg-\[\#ff2d55\],
+html[data-cvd="deuteranopia"] .bg-\[\#ff2453\],
+html[data-cvd="deuteranopia"] .bg-red-500,
+html[data-cvd="deuteranopia"] .bg-red-600 {
+  background-color: #ea580c !important;
+}
+
+html[data-cvd="deuteranopia"] .from-\[\#e11d48\],
+html[data-cvd="deuteranopia"] .from-\[\#ff2d55\],
+html[data-cvd="deuteranopia"] .to-\[\#ff2d55\],
+html[data-cvd="deuteranopia"] .to-\[\#e11d48\] {
+  background-image: linear-gradient(to right, #c2410c, #ea580c) !important;
+}
+
+html[data-cvd="deuteranopia"] .stamp-urgent {
+  border-color: #fb923c !important;
+  color: #fed7aa !important;
+  background-color: rgba(124, 45, 18, 0.9) !important;
+}
+
+/* 2. Blue-Yellow Color Vision Safe (Tritanopia: Rose vs Cyan-Teal) */
+html[data-cvd="tritanopia"] {
+  --a11y-focus-ring: #fda4af;
+}
+
+html[data-cvd="tritanopia"] .text-amber-300,
+html[data-cvd="tritanopia"] .text-amber-400,
+html[data-cvd="tritanopia"] .text-amber-200 {
+  color: #fda4af !important;
+}
+
+html[data-cvd="tritanopia"] .bg-amber-400,
+html[data-cvd="tritanopia"] .bg-amber-500 {
+  background-color: #e11d48 !important;
+  color: #ffffff !important;
+}
+
+html[data-cvd="tritanopia"] [class*="bg-amber-950"] {
+  background-color: rgba(136, 19, 55, 0.85) !important;
+}
+
+html[data-cvd="tritanopia"] .bg-blue-600,
+html[data-cvd="tritanopia"] .bg-sky-600,
+html[data-cvd="tritanopia"] .bg-emerald-600,
+html[data-cvd="tritanopia"] .bg-emerald-500 {
+  background-color: #0d9488 !important;
+}
+
+html[data-cvd="tritanopia"] .text-sky-200,
+html[data-cvd="tritanopia"] .text-sky-300,
+html[data-cvd="tritanopia"] .text-emerald-300,
+html[data-cvd="tritanopia"] .text-emerald-400 {
+  color: #5eead4 !important;
+}
+
+/* 3. High Contrast Borders */
+html[data-cvd="high-contrast"] .polaroid-card,
+html[data-cvd="high-contrast"] header,
+html[data-cvd="high-contrast"] footer {
+  border: 2px solid #ffffff !important;
+  background-color: #050507 !important;
+}
+
+html[data-cvd="high-contrast"] .text-neutral-400,
+html[data-cvd="high-contrast"] .text-neutral-500,
+html[data-cvd="high-contrast"] .text-\[\#9d93a8\],
+html[data-cvd="high-contrast"] .text-\[\#8a7f96\] {
+  color: #f4f4f5 !important;
+}
+
+/* Warm Cream Paper Surface (Anti-Halation / Anti-Glare for Dyslexia) */
+html[data-surface="warm-paper"] body,
+html[data-surface="warm-paper"] .bg-scrapbook-board {
+  background-color: #f6efe2 !important;
+  background-image: radial-gradient(rgba(120, 90, 60, 0.08) 1px, transparent 1px) !important;
+  background-size: 24px 24px !important;
+  color: #1c1917 !important;
+}
+
+html[data-surface="warm-paper"] header,
+html[data-surface="warm-paper"] footer,
+html[data-surface="warm-paper"] .polaroid-card,
+html[data-surface="warm-paper"] .bg-\[\#131017\],
+html[data-surface="warm-paper"] .bg-\[\#15121b\],
+html[data-surface="warm-paper"] .bg-\[\#181420\],
+html[data-surface="warm-paper"] .bg-\[\#171422\],
+html[data-surface="warm-paper"] .bg-\[\#120f18\],
+html[data-surface="warm-paper"] .bg-\[\#0e0c12\],
+html[data-surface="warm-paper"] .bg-\[\#110e16\],
+html[data-surface="warm-paper"] .bg-\[\#110e17\],
+html[data-surface="warm-paper"] .bg-\[\#15111c\],
+html[data-surface="warm-paper"] .bg-\[\#181422\],
+html[data-surface="warm-paper"] .bg-\[\#1e1926\],
+html[data-surface="warm-paper"] .bg-\[\#120e18\]\/95,
+html[data-surface="warm-paper"] .bg-\[\#0d0a11\]\/90,
+html[data-surface="warm-paper"] .bg-\[\#09080c\] {
+  background-color: #fffcf5 !important;
+  color: #1c1917 !important;
+  border-color: #d6cbb5 !important;
+}
+
+html[data-surface="warm-paper"] .text-white,
+html[data-surface="warm-paper"] .text-neutral-100,
+html[data-surface="warm-paper"] .text-neutral-200 {
+  color: #1c1917 !important;
+}
+
+html[data-surface="warm-paper"] .text-neutral-300,
+html[data-surface="warm-paper"] .text-neutral-400,
+html[data-surface="warm-paper"] .text-\[\#cfc6da\],
+html[data-surface="warm-paper"] .text-\[\#b9b0c7\],
+html[data-surface="warm-paper"] .text-\[\#9d93a8\],
+html[data-surface="warm-paper"] .text-\[\#8a7f96\] {
+  color: #44403c !important;
+}
+
+html[data-surface="warm-paper"] .bg-\[\#ff2d55\],
+html[data-surface="warm-paper"] .bg-\[\#ff2453\],
+html[data-surface="warm-paper"] .bg-emerald-600,
+html[data-surface="warm-paper"] .bg-emerald-500,
+html[data-surface="warm-paper"] .bg-sky-600,
+html[data-surface="warm-paper"] .bg-blue-600,
+html[data-surface="warm-paper"] .bg-red-600,
+html[data-surface="warm-paper"] .bg-purple-600,
+html[data-surface="warm-paper"] [class*="bg-emerald-950"],
+html[data-surface="warm-paper"] [class*="bg-amber-950"],
+html[data-surface="warm-paper"] [class*="bg-sky-950"],
+html[data-surface="warm-paper"] [class*="bg-rose-950"],
+html[data-surface="warm-paper"] [class*="bg-red-950"] {
+  color: #ffffff !important;
+}
+
+html[data-surface="warm-paper"] .bg-\[\#ff2d55\] *,
+html[data-surface="warm-paper"] .bg-\[\#ff2453\] *,
+html[data-surface="warm-paper"] .bg-emerald-600 *,
+html[data-surface="warm-paper"] .bg-sky-600 *,
+html[data-surface="warm-paper"] [class*="bg-emerald-950"] *,
+html[data-surface="warm-paper"] [class*="bg-amber-950"] *,
+html[data-surface="warm-paper"] [class*="bg-sky-950"] *,
+html[data-surface="warm-paper"] [class*="bg-rose-950"] *,
+html[data-surface="warm-paper"] [class*="bg-red-950"] * {
+  color: #ffffff !important;
+}
+
+html[data-surface="warm-paper"] input,
+html[data-surface="warm-paper"] textarea,
+html[data-surface="warm-paper"] select {
+  background-color: #ffffff !important;
+  color: #1c1917 !important;
+  border-color: #bfb299 !important;
 }

@@ -24,6 +24,16 @@ export type VenueZone =
 
 export type EventStatus = 'Upcoming' | 'Scheduled' | 'Registration Closed' | 'Cancelled' | 'Tentative' | 'Completed';
 
+export interface AccessibilityPreferences {
+  dyslexiaMode: boolean;
+  colorBlindMode: 'default' | 'deuteranopia' | 'tritanopia' | 'high-contrast';
+  fontChoice: 'default' | 'lexend' | 'atkinson';
+  textScale: 'normal' | 'large' | 'xlarge';
+  warmPaperMode: boolean;
+  readingRuler: boolean;
+  reduceMotion: boolean;
+}
+
 export interface ClassScheduleItem {
   id: string;
   courseName: string;
@@ -32,6 +42,9 @@ export interface ClassScheduleItem {
   timeEnd: string;   // e.g., "10:15"
   venueZone?: VenueZone;
   room?: string;
+  reason?: string;       // Why unavailable (e.g. "Class lecture", "Club practice", "Doctor appointment")
+  specificDate?: string; // Optional YYYY-MM-DD for one-off unavailability instead of recurring weekly
+  source?: 'manual' | 'paragraph' | 'image';
 }
 
 export type UserRole = 'admin' | 'club' | 'student';
@@ -43,6 +56,9 @@ export interface UserProfile {
   academic_year: AcademicYear;
   category_preferences: EventCategory[];
   academic_timetable: ClassScheduleItem[];
+  unavailability_note?: string;        // Paragraph describing busy times & reasons
+  unavailability_image?: string;       // Compressed screenshot/photo of timetable or busy schedule
+  accessibility_prefs?: AccessibilityPreferences;
   saved_events: string[]; // Event IDs marked as "Save"
   going_events: string[]; // Event IDs marked as "I'm Going"
   favourite_events?: string[]; // Event IDs marked as "Favourite" (Star)
@@ -83,6 +99,9 @@ export interface EventItem {
   is_tentative?: boolean;
   tentative_note?: string;
   registration_fee?: string; // e.g. "Free" or "₹200" or "₹3,540"
+  photography_coverage?: 'covering' | 'not_covering'; // Photography Club event coverage status
+  photobooth_collab?: boolean;     // Whether a photobooth is running in collaboration
+  photobooth_collab_note?: string; // Optional collaborator / photobooth detail
   publish_at?: string; // ISO timestamp for scheduled posts (goes live automatically at publish_at)
   submitted_by?: string; // user email if UGC
   ratings?: { email: string; score: number }[]; // Array of ratings

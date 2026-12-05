@@ -123,6 +123,17 @@ function matchEventToCampusLocation(evt: EventItem): CampusLocation {
   return ALL_CAMPUS_LOCATIONS.find((l) => l.id === 'room-apj001') || ALL_CAMPUS_LOCATIONS[0];
 }
 
+const ZONE_SYMBOLS: Record<string, string> = {
+  Academics: '■',
+  Sports: '▲',
+  Eateries: '◆',
+  'Flora & Fauna': '✿',
+  Housing: '⌂',
+  Recreational: '★',
+  'Common Areas': '●',
+  Shantiniketan: '◈',
+};
+
 export const CampusMap: React.FC = () => {
   const { 
     events, 
@@ -253,9 +264,9 @@ export const CampusMap: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
         <div>
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-500/10 text-red-400 border border-red-500/20">
-              <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-              FLAME Campus Wayfinder
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-500/10 text-red-300 border border-red-500/30">
+              <Compass className="w-3 h-3 shrink-0" />
+              <span>FLAME Campus Wayfinder</span>
             </span>
             <span className="text-xs text-neutral-400 font-mono hidden sm:inline">
               54 Buildings &amp; Walking Routes
@@ -343,8 +354,10 @@ export const CampusMap: React.FC = () => {
           {/* Start Point */}
           <div className="relative">
             <div className="flex items-center justify-between mb-1">
-              <label className="text-[11px] font-bold text-emerald-400 flex items-center gap-1.5 uppercase tracking-wider">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-emerald-400/30" />
+              <label className="text-[11px] font-bold text-emerald-300 flex items-center gap-1.5 uppercase tracking-wider">
+                <span className="w-4 h-4 rounded-full bg-emerald-500 text-neutral-950 font-black text-[10px] inline-flex items-center justify-center">
+                  A
+                </span>
                 <span>Starting Point</span>
               </label>
               <span className="text-[10px] text-neutral-500 hidden sm:inline">Where you are now</span>
@@ -401,8 +414,10 @@ export const CampusMap: React.FC = () => {
           {/* Destination */}
           <div className="relative">
             <div className="flex items-center justify-between mb-1">
-              <label className="text-[11px] font-bold text-red-400 flex items-center gap-1.5 uppercase tracking-wider">
-                <span className="w-2 h-2 rounded-full bg-red-400 ring-2 ring-red-400/30" />
+              <label className="text-[11px] font-bold text-red-300 flex items-center gap-1.5 uppercase tracking-wider">
+                <span className="w-4 h-4 rounded-full bg-red-500 text-white font-black text-[10px] inline-flex items-center justify-center">
+                  B
+                </span>
                 <span>Destination</span>
               </label>
               <button
@@ -559,10 +574,10 @@ export const CampusMap: React.FC = () => {
         
         {/* Floating Canvas Top-Left Badge */}
         <div className="absolute top-3 left-3 z-30 flex items-center gap-2">
-          <div className="px-3 py-1.5 bg-neutral-900/90 backdrop-blur-md rounded-xl border border-white/10 text-xs font-bold text-white flex items-center gap-2 shadow-lg">
-            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+          <div className="px-3 py-1.5 bg-neutral-900/90 backdrop-blur-md rounded-xl border border-white/15 text-xs font-bold text-white flex items-center gap-2 shadow-lg">
+            <MapPin className="w-3.5 h-3.5 text-amber-300 shrink-0" />
             <span>FLAME Master Plan</span>
-            <span className="text-[10px] text-neutral-400 font-mono hidden sm:inline">Tap any dot to inspect</span>
+            <span className="text-[10px] text-neutral-300 font-mono hidden sm:inline">Tap any marker for details</span>
           </div>
         </div>
 
@@ -771,13 +786,14 @@ export const CampusMap: React.FC = () => {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="flex items-center gap-1.5 mb-1">
-                  <span 
-                    className="px-2 py-0.5 rounded text-[10px] font-mono font-bold text-white"
+                  <span
+                    className="px-2 py-0.5 rounded text-[10px] font-mono font-bold text-white inline-flex items-center gap-1"
                     style={{ backgroundColor: OFFICIAL_ZONE_COLORS[selectedBuilding.category]?.hex || '#F15A24' }}
                   >
-                    #{selectedBuilding.number}
+                    <span>{ZONE_SYMBOLS[selectedBuilding.category] || '●'}</span>
+                    <span>#{selectedBuilding.number}</span>
                   </span>
-                  <span className="text-[11px] text-neutral-400 font-medium font-sans">
+                  <span className="text-[11px] text-neutral-300 font-medium font-sans">
                     Zone: {selectedBuilding.category}
                   </span>
                 </div>
@@ -843,6 +859,36 @@ export const CampusMap: React.FC = () => {
             </div>
           </div>
         )}
+      </div>
+
+      {/* Accessible Shape + Symbol Legend (never relies on color alone) */}
+      <div className="mt-3 p-3.5 bg-[#121016]/95 border border-white/10 rounded-2xl flex flex-wrap items-center gap-2 text-xs text-neutral-200">
+        <span className="font-bold text-neutral-300 uppercase tracking-wider text-[11px] mr-1">
+          Map Key (Shape + Zone):
+        </span>
+        {Object.entries(OFFICIAL_ZONE_COLORS).map(([zone, style]) => (
+          <span
+            key={zone}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/15 text-[11px] font-medium"
+          >
+            <span
+              className="w-4 h-4 rounded-full inline-flex items-center justify-center text-[10px] font-black text-white shrink-0"
+              style={{ backgroundColor: style.hex }}
+              aria-hidden="true"
+            >
+              {ZONE_SYMBOLS[zone] || '●'}
+            </span>
+            <span>{zone}</span>
+          </span>
+        ))}
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/15 text-[11px] font-semibold">
+          <span className="px-1.5 py-0.2 rounded-full bg-emerald-500 text-neutral-950 font-black text-[10px]">A</span>
+          <span>Start</span>
+        </span>
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/15 text-[11px] font-semibold">
+          <span className="px-1.5 py-0.2 rounded-full bg-red-500 text-white font-black text-[10px]">B</span>
+          <span>Destination</span>
+        </span>
       </div>
 
     </div>

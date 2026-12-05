@@ -6,6 +6,9 @@ const unsupportedProfileColumns = new Set<string>([
   'role',
   'posted_events',
   'posted_clubs',
+  'unavailability_note',
+  'unavailability_image',
+  'accessibility_prefs',
 ]);
 const unsupportedEventColumns = new Set<string>([
   'is_tentative',
@@ -17,6 +20,9 @@ const unsupportedEventColumns = new Set<string>([
   'item_type',
   'has_interview',
   'interview_details',
+  'photography_coverage',
+  'photobooth_collab',
+  'photobooth_collab_note',
   'publish_at',
 ]);
 let siteFeedbackTableUnavailable = false;
@@ -48,6 +54,11 @@ export async function fetchProfileSafe(flameEmail: string): Promise<{
   if (error) {
     return { profile: null, error };
   }
+  if (data && typeof data === 'object') {
+    for (const key of Object.keys(data)) {
+      unsupportedProfileColumns.delete(key);
+    }
+  }
   return { profile: (data as Partial<UserProfile>) || null, error: null };
 }
 
@@ -70,6 +81,9 @@ export async function upsertProfileSafe(profile: UserProfile): Promise<{ error: 
     going_events: profile.going_events,
     favourite_events: profile.favourite_events ?? [],
     favourite_categories: profile.favourite_categories ?? [],
+    unavailability_note: profile.unavailability_note,
+    unavailability_image: profile.unavailability_image,
+    accessibility_prefs: profile.accessibility_prefs,
     quiz_completed: Boolean(profile.quiz_completed),
     created_at: profile.created_at || new Date().toISOString(),
   };
@@ -111,6 +125,9 @@ function buildEligibilityTags(eventData: Partial<EventItem>): string | undefined
     eventData.interview_details === undefined &&
     eventData.startDate === undefined &&
     eventData.endDate === undefined &&
+    eventData.photography_coverage === undefined &&
+    eventData.photobooth_collab === undefined &&
+    eventData.photobooth_collab_note === undefined &&
     eventData.publish_at === undefined
   ) {
     return undefined;
@@ -145,6 +162,21 @@ function buildEligibilityTags(eventData: Partial<EventItem>): string | undefined
   }
   if (eventData.endDate !== undefined) {
     replaceTag(/\[END_DATE:\s*[^\]]+\]/g, eventData.endDate ? `[END_DATE: ${eventData.endDate}]` : '');
+  }
+  if (eventData.photography_coverage !== undefined) {
+    replaceTag(
+      /\[PHOTO_COV:\s*[^\]]+\]/g,
+      eventData.photography_coverage ? `[PHOTO_COV: ${eventData.photography_coverage}]` : ''
+    );
+  }
+  if (eventData.photobooth_collab !== undefined) {
+    replaceTag(/\[PHOTOBOOTH_COLLAB\]/g, eventData.photobooth_collab ? '[PHOTOBOOTH_COLLAB]' : '');
+  }
+  if (eventData.photobooth_collab_note !== undefined) {
+    replaceTag(
+      /\[PHOTOBOOTH_NOTE:\s*[^\]]+\]/g,
+      eventData.photobooth_collab_note ? `[PHOTOBOOTH_NOTE: ${eventData.photobooth_collab_note}]` : ''
+    );
   }
   if (eventData.publish_at !== undefined) {
     replaceTag(/\[PUBLISH_AT:\s*[^\]]+\]/g, eventData.publish_at ? `[PUBLISH_AT: ${eventData.publish_at}]` : '');

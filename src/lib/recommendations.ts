@@ -60,7 +60,7 @@ export function getEventTimeWindow(event: EventItem): { start: string | null; en
 }
 
 /**
- * Checks whether an event overlaps any class in the student's saved academic timetable.
+ * Checks whether an event overlaps any class or unavailability slot in the student's saved timetable.
  */
 export function getEventScheduleConflict(
   event: EventItem,
@@ -68,6 +68,8 @@ export function getEventScheduleConflict(
 ): ScheduleConflictResult | null {
   if (!timetable || timetable.length === 0 || !event.date) return null;
 
+  const eventStartDate = event.startDate || event.start_date || event.date;
+  const eventEndDate = event.endDate || event.end_date || eventStartDate;
   const eventDay = getLocalWeekdayName(event.date);
   if (!eventDay) return null;
 
@@ -75,7 +77,13 @@ export function getEventScheduleConflict(
   if (!evtStart || !evtEnd) return null;
 
   for (const cls of timetable) {
-    if (cls.day !== eventDay) continue;
+    if (cls.specificDate) {
+      if (cls.specificDate < eventStartDate || cls.specificDate > eventEndDate) {
+        continue;
+      }
+    } else if (cls.day !== eventDay) {
+      continue;
+    }
     const clsStart = normalizeTimeTo24h(cls.timeStart) || cls.timeStart;
     const clsEnd = normalizeTimeTo24h(cls.timeEnd) || cls.timeEnd;
 
@@ -84,10 +92,16 @@ export function getEventScheduleConflict(
       (evtEnd > clsStart && evtEnd <= clsEnd) ||
       (evtStart <= clsStart && evtEnd >= clsEnd)
     ) {
+      const label =
+        cls.reason && cls.reason.toLowerCase() !== cls.courseName.toLowerCase()
+          ? `${cls.courseName} (${cls.reason})`
+          : cls.courseName;
       return {
         hasClash: true,
-        conflictTitle: cls.courseName,
-        conflictTime: `${cls.day} ${cls.timeStart} - ${cls.timeEnd}`,
+        conflictTitle: label,
+        conflictTime: cls.specificDate
+          ? `${cls.specificDate} (${cls.day}) ${cls.timeStart} - ${cls.timeEnd}`
+          : `${cls.day} ${cls.timeStart} - ${cls.timeEnd}`,
       };
     }
   }

@@ -22,6 +22,7 @@ import { ExternalRegModal } from '@/components/ExternalRegModal';
 import { InAppReminder } from '@/components/InAppReminder';
 import { FloatingPlanWidget } from '@/components/FloatingPlanWidget';
 import { EventFeedbackModal } from '@/components/EventFeedbackModal';
+import { ReadingRulerOverlay } from '@/components/AccessibilityMenu';
 
 import { LoginGate } from '@/components/LoginGate';
 
@@ -33,12 +34,20 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-scrapbook-board text-neutral-100">
-      
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-amber-400 focus:text-neutral-950 focus:font-bold focus:rounded-lg"
+      >
+        Skip to main content
+      </a>
+
+      <ReadingRulerOverlay />
+
       {/* Persistent Top Header */}
       <Header />
 
       {/* Main Content Area: Enforce Student Login before viewing campus activities */}
-      <main className="flex-1 pb-24">
+      <main id="main-content" className="flex-1 pb-24">
         {isAuthLoading ? (
           <div className="min-h-[75vh] flex flex-col items-center justify-center px-4 py-12 text-center select-none">
             <div className="max-w-md mx-auto space-y-4">

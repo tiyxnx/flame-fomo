@@ -26,6 +26,9 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS favourite_events JSONB DEFAULT '[]'::jsonb;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS posted_events JSONB DEFAULT '[]'::jsonb;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS posted_clubs JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS unavailability_note TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS unavailability_image TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS accessibility_prefs JSONB;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS quiz_completed BOOLEAN DEFAULT false;
 
 -- 2. Create / update the EVENTS table
@@ -71,6 +74,9 @@ ALTER TABLE public.events ADD COLUMN IF NOT EXISTS going_count INT DEFAULT 0;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS favourite_count INT DEFAULT 0;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS poc_name TEXT;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS poc_number TEXT;
+ALTER TABLE public.events ADD COLUMN IF NOT EXISTS photography_coverage TEXT;
+ALTER TABLE public.events ADD COLUMN IF NOT EXISTS photobooth_collab BOOLEAN DEFAULT false;
+ALTER TABLE public.events ADD COLUMN IF NOT EXISTS photobooth_collab_note TEXT;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS publish_at TIMESTAMP WITH TIME ZONE;
 
 -- 3. Site Feedback Table

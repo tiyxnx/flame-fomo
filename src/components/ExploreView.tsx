@@ -38,6 +38,8 @@ export const ExploreView: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [timeFilter, setTimeFilter] = useState<'All' | 'Today' | 'Tomorrow' | 'This Week' | 'Past'>('All');
   const [fitsMyScheduleOnly, setFitsMyScheduleOnly] = useState(false);
+  const [photoCoverageOnly, setPhotoCoverageOnly] = useState(false);
+  const [photoboothOnly, setPhotoboothOnly] = useState(false);
   const [viewMyEventsOnly, setViewMyEventsOnly] = useState(false);
 
   const anchorEventIds = useMemo(
@@ -144,7 +146,10 @@ export const ExploreView: React.FC = () => {
         const matchesDesc = evt.description.toLowerCase().includes(q);
         const matchesZone = evt.venue_zone.toLowerCase().includes(q);
         const matchesRoom = evt.room_specific?.toLowerCase().includes(q);
-        if (!matchesName && !matchesOrg && !matchesDesc && !matchesZone && !matchesRoom) {
+        const matchesPhoto =
+          (evt.photography_coverage === 'covering' && 'photography club covering photo'.includes(q)) ||
+          (evt.photobooth_collab && `photobooth collaboration ${evt.photobooth_collab_note || ''}`.toLowerCase().includes(q));
+        if (!matchesName && !matchesOrg && !matchesDesc && !matchesZone && !matchesRoom && !matchesPhoto) {
           return false;
         }
       }
@@ -168,6 +173,13 @@ export const ExploreView: React.FC = () => {
         if (getEventScheduleConflict(evt, user.academic_timetable)) {
           return false;
         }
+      }
+
+      if (photoCoverageOnly && evt.photography_coverage !== 'covering') {
+        return false;
+      }
+      if (photoboothOnly && !evt.photobooth_collab) {
+        return false;
       }
 
       return true;
@@ -219,6 +231,8 @@ export const ExploreView: React.FC = () => {
     selectedCategory,
     timeFilter,
     fitsMyScheduleOnly,
+    photoCoverageOnly,
+    photoboothOnly,
     isAuthenticated,
     user,
     personalizationMap,
@@ -260,7 +274,7 @@ export const ExploreView: React.FC = () => {
   }, [filteredEvents, showInterestSections, interestEvents]);
 
   return (
-    <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 select-none">
+    <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
       
       {/* Editorial Title & View Switch */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
@@ -420,9 +434,31 @@ export const ExploreView: React.FC = () => {
                 onClick={() => setCurrentTab('profile')}
                 className="text-[11px] text-[#ff758f] hover:text-white underline cursor-pointer"
               >
-                + Add classes to check timetable clashes
+                + Add unavailable times to check clashes
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setPhotoCoverageOnly(!photoCoverageOnly)}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
+                photoCoverageOnly
+                  ? 'bg-sky-600 text-white border-sky-400'
+                  : 'bg-[#181422] text-neutral-200 border-white/15 hover:border-sky-400/60'
+              }`}
+            >
+              {photoCoverageOnly ? '✓ Photo Club Covering' : 'Photo Club Covering'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPhotoboothOnly(!photoboothOnly)}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
+                photoboothOnly
+                  ? 'bg-amber-500 text-neutral-950 border-amber-300 font-bold'
+                  : 'bg-[#181422] text-neutral-200 border-white/15 hover:border-amber-400/60'
+              }`}
+            >
+              {photoboothOnly ? '✓ Photobooth Collab' : 'Photobooth Collab'}
+            </button>
           </div>
 
           <div className="flex items-center gap-3">
@@ -441,13 +477,15 @@ export const ExploreView: React.FC = () => {
               </button>
             )}
 
-            {(searchQuery || selectedCategory !== 'All' || timeFilter !== 'All' || fitsMyScheduleOnly || viewMyEventsOnly) && (
+            {(searchQuery || selectedCategory !== 'All' || timeFilter !== 'All' || fitsMyScheduleOnly || photoCoverageOnly || photoboothOnly || viewMyEventsOnly) && (
               <button
                 onClick={() => {
                   setSearchQuery('');
                   setSelectedCategory('All');
                   setTimeFilter('All');
                   setFitsMyScheduleOnly(false);
+                  setPhotoCoverageOnly(false);
+                  setPhotoboothOnly(false);
                   setViewMyEventsOnly(false);
                 }}
                 className="text-[#f3da90] hover:underline flex items-center gap-1 cursor-pointer"
@@ -476,6 +514,8 @@ export const ExploreView: React.FC = () => {
               setSelectedCategory('All');
               setTimeFilter('All');
               setFitsMyScheduleOnly(false);
+              setPhotoCoverageOnly(false);
+              setPhotoboothOnly(false);
               setViewMyEventsOnly(false);
             },
           }}

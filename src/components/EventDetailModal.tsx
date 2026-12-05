@@ -14,7 +14,6 @@ import { useClientClock } from '@/lib/useClientClock';
 import { 
   X, 
   Calendar, 
-  CalendarPlus,
   Clock, 
   MapPin, 
   Star, 
@@ -29,9 +28,9 @@ import {
   MessageSquare,
   Phone,
   Navigation,
-  Sparkles
+  Sparkles,
+  Camera
 } from 'lucide-react';
-import { getGoogleCalendarUrl } from '@/lib/googleCalendar';
 import { getSafeExternalUrl, getSafePhoneDigits, stripEligibilityTags } from '@/lib/safety';
 
 export const EventDetailModal: React.FC = () => {
@@ -56,7 +55,6 @@ export const EventDetailModal: React.FC = () => {
     updateEvent,
     isUserAuthor,
     canEditEvent,
-    isGoogleCalendarConnected,
   } = useApp();
 
   const { nowMs: clockNowMs, isReady: isClockReady } = useClientClock();
@@ -124,7 +122,7 @@ export const EventDetailModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fade-in select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fade-in">
       <div 
         className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-[#131017] text-[#f4f3f6] rounded-xl shadow-2xl border border-[#2b2438] p-5 sm:p-7"
         style={{
@@ -171,6 +169,24 @@ export const EventDetailModal: React.FC = () => {
           {isTentative && (
             <span className="px-2.5 py-0.5 bg-amber-950/60 border border-amber-500/30 text-amber-300 text-xs font-bold uppercase rounded-full flex items-center gap-1">
               <span>🗓️ Tentative Date</span>
+            </span>
+          )}
+          {event.photography_coverage === 'covering' && (
+            <span className="px-2.5 py-0.5 bg-sky-950/75 border border-sky-400/50 text-sky-200 text-xs font-bold rounded-full flex items-center gap-1">
+              <Camera className="w-3.5 h-3.5" />
+              <span>Photo Club Covering</span>
+            </span>
+          )}
+          {event.photography_coverage === 'not_covering' && (
+            <span className="px-2.5 py-0.5 bg-[#221c2c] border border-white/20 text-neutral-200 text-xs font-semibold rounded-full flex items-center gap-1">
+              <Camera className="w-3.5 h-3.5 opacity-75" />
+              <span>Photo Club Not Covering</span>
+            </span>
+          )}
+          {event.photobooth_collab && (
+            <span className="px-2.5 py-0.5 bg-amber-950/75 border border-amber-400/50 text-amber-200 text-xs font-bold rounded-full flex items-center gap-1">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Photobooth in Collaboration</span>
             </span>
           )}
           <span className="text-xs text-[#9d93a8] font-handwritten text-base ml-1">
@@ -447,6 +463,30 @@ export const EventDetailModal: React.FC = () => {
             </div>
           )}
 
+          {(event.photography_coverage || event.photobooth_collab) && (
+            <div className="flex items-start gap-2.5 text-neutral-200 sm:col-span-2 p-2.5 bg-[#120f18] rounded-lg border border-[#2b2438]">
+              <Camera className="w-4 h-4 text-sky-300 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <span className="text-[#b9b0c7] text-[10px] uppercase font-bold block">
+                  Photography Club &amp; Photobooth
+                </span>
+                <div className="text-sm font-semibold text-white">
+                  {event.photography_coverage === 'covering'
+                    ? 'Photography Club is covering this event'
+                    : event.photography_coverage === 'not_covering'
+                      ? 'Photography Club is not covering this event'
+                      : 'Photography coverage details not specified'}
+                </div>
+                {event.photobooth_collab && (
+                  <div className="text-xs text-amber-200 font-semibold">
+                    Photobooth in collaboration
+                    {event.photobooth_collab_note ? ` — ${event.photobooth_collab_note}` : ''}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Person of Contact (POC) */}
           {(displayPocName || displayPocNumber) && (
             <div className="flex items-center gap-2.5 text-neutral-200 sm:col-span-2 p-2.5 bg-[#120f18] rounded-lg border border-[#2b2438]">
@@ -638,32 +678,6 @@ export const EventDetailModal: React.FC = () => {
                 <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-white' : ''}`} />
                 <span>{isSaved ? 'Saved to Bookmarks' : 'Save for Later'}{savedCount > 0 ? ` (${savedCount})` : ''}</span>
               </button>
-            )}
-
-            {/* 1-Click Google Calendar Sync (Upcoming events) */}
-            {!isCompleted && (
-              <div className="flex items-center gap-1.5">
-                <a
-                  href={getGoogleCalendarUrl(event)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3.5 py-2 rounded-full text-xs font-bold border border-[#2b2438] bg-[#181420] hover:bg-[#221c2b] text-neutral-200 hover:text-white transition-colors flex items-center gap-1.5"
-                  title="Add this event to your Google Calendar"
-                >
-                  <CalendarPlus className="w-3.5 h-3.5 text-[#4285F4]" />
-                  <span className="hidden sm:inline">Add to Google Calendar</span>
-                  <span className="sm:hidden">Calendar</span>
-                </a>
-                {isGoing && isGoogleCalendarConnected && (
-                  <span
-                    className="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-950/70 text-emerald-300 border border-emerald-500/30"
-                    title="Automatically synced with your connected Google Calendar"
-                  >
-                    <Check className="w-3 h-3" />
-                    Auto-Synced
-                  </span>
-                )}
-              </div>
             )}
 
             {/* Feedback / Review Option for ended events */}

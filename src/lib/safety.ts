@@ -1,5 +1,6 @@
 import {
   AcademicYear,
+  AccessibilityPreferences,
   ClassScheduleItem,
   EventCategory,
   EventItem,
@@ -191,6 +192,9 @@ export function stripEligibilityTags(raw?: string): string {
     .replace(/\[START_DATE:\s*[^\]]+\]/g, '')
     .replace(/\[END_DATE:\s*[^\]]+\]/g, '')
     .replace(/\[PUBLISH_AT:\s*[^\]]+\]/g, '')
+    .replace(/\[PHOTO_COV:\s*[^\]]+\]/g, '')
+    .replace(/\[PHOTOBOOTH_COLLAB\]/g, '')
+    .replace(/\[PHOTOBOOTH_NOTE:\s*[^\]]+\]/g, '')
     .replace(/\[MAP_PIN:\s*[^\]]+\]/g, '')
     .replace(/\[NEAREST_LOC:\s*[^\]]+\]/g, '')
     .replace(/\s+/g, ' ')
@@ -219,6 +223,17 @@ export function normalizeEventItem(raw: unknown): EventItem | null {
   const startDateTag = extractTag(req, 'START_DATE');
   const endDateTag = extractTag(req, 'END_DATE');
   const publishAtTag = extractTag(req, 'PUBLISH_AT');
+  const photoCovTag = extractTag(req, 'PHOTO_COV');
+  const photoboothNoteTag = extractTag(req, 'PHOTOBOOTH_NOTE');
+  const hasPhotoboothCollab = Boolean(
+    obj.photobooth_collab ?? req.includes('[PHOTOBOOTH_COLLAB]')
+  );
+  const photographyCoverage: 'covering' | 'not_covering' | undefined =
+    obj.photography_coverage === 'covering' || photoCovTag === 'covering'
+      ? 'covering'
+      : obj.photography_coverage === 'not_covering' || photoCovTag === 'not_covering'
+        ? 'not_covering'
+        : undefined;
 
   const rawCat = typeof obj.category === 'string' ? obj.category : 'Workshop';
   const parsedCats =
@@ -308,6 +323,12 @@ export function normalizeEventItem(raw: unknown): EventItem | null {
         req.includes('[TENTATIVE]')
     ),
     registration_fee: (typeof obj.registration_fee === 'string' && obj.registration_fee) || feeMatch || undefined,
+    photography_coverage: photographyCoverage,
+    photobooth_collab: hasPhotoboothCollab,
+    photobooth_collab_note:
+      (typeof obj.photobooth_collab_note === 'string' && obj.photobooth_collab_note) ||
+      photoboothNoteTag ||
+      undefined,
     publish_at: (typeof obj.publish_at === 'string' && obj.publish_at) || publishAtTag || undefined,
     submitted_by: typeof obj.submitted_by === 'string' ? obj.submitted_by : undefined,
     ratings: Array.isArray(obj.ratings) ? obj.ratings : [],
@@ -371,6 +392,25 @@ export function normalizeUserProfile(
       ? obj.quiz_completed || localQuizDone
       : localQuizDone;
 
+  const localExtras = safeJsonParse<{
+    unavailability_note?: string;
+    unavailability_image?: string;
+    accessibility_prefs?: AccessibilityPreferences;
+  }>(safeStorageGet(`flame_fomo_profile_extras_${cleanEmail}`), {});
+
+  const unavailabilityNote =
+    typeof obj.unavailability_note === 'string'
+      ? obj.unavailability_note
+      : localExtras.unavailability_note;
+  const unavailabilityImage =
+    typeof obj.unavailability_image === 'string'
+      ? obj.unavailability_image
+      : localExtras.unavailability_image;
+  const accessibilityPrefs =
+    (obj.accessibility_prefs && typeof obj.accessibility_prefs === 'object'
+      ? (obj.accessibility_prefs as AccessibilityPreferences)
+      : localExtras.accessibility_prefs) || undefined;
+
   return {
     flame_email: cleanEmail,
     name: defaultDisplayName,
@@ -380,6 +420,9 @@ export function normalizeUserProfile(
       : 'UG2') as AcademicYear,
     category_preferences: catPrefs,
     academic_timetable: safeTimetable(obj.academic_timetable),
+    unavailability_note: unavailabilityNote,
+    unavailability_image: unavailabilityImage,
+    accessibility_prefs: accessibilityPrefs,
     saved_events: Array.from(new Set(saved)),
     going_events: Array.from(new Set(going)),
     favourite_events: Array.from(new Set(favEvents)),
@@ -389,6 +432,35 @@ export function normalizeUserProfile(
     quiz_completed: quizCompleted,
     created_at: typeof obj.created_at === 'string' ? obj.created_at : new Date().toISOString(),
   };
+}
+
+/**
+ * Persist profile extras (unavailability paragraph, compressed image, accessibility settings)
+ * scoped per FLAME account cleanly without exceeding browser storage quota.
+ */
+export function saveUserLocalExtras(
+  flameEmail: string,
+  extras: {
+    unavailability_note?: string;
+    unavailability_image?: string;
+    accessibility_prefs?: AccessibilityPreferences;
+  }
+): void {
+  const cleanEmail = (flameEmail || '').toLowerCase().trim();
+  if (!cleanEmail) return;
+  const key = `flame_fomo_profile_extras_${cleanEmail}`;
+  const existing = safeJsonParse<Record<string, unknown>>(safeStorageGet(key), {});
+  const next = {
+    ...existing,
+    ...(extras.unavailability_note !== undefined ? { unavailability_note: extras.unavailability_note } : {}),
+    ...(extras.unavailability_image !== undefined ? { unavailability_image: extras.unavailability_image } : {}),
+    ...(extras.accessibility_prefs !== undefined ? { accessibility_prefs: extras.accessibility_prefs } : {}),
+  };
+  if (safeStorageSet(key, JSON.stringify(next))) return;
+
+  // Drop bulky base64 image ONLY if localStorage quota is tight
+  const compact = { ...next, unavailability_image: undefined };
+  safeStorageSet(key, JSON.stringify(compact));
 }
 
 /**

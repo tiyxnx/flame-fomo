@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
+import { AccessibilityMenuButton } from './AccessibilityMenu';
 import { 
   Bell, 
   Sparkles, 
@@ -143,8 +144,9 @@ export const Header: React.FC = () => {
             </nav>
           )}
 
-          {/* Right Header Controls: Notification Bell, Guest Mode & Auth CTA */}
+          {/* Right Header Controls: Accessibility, Notification Bell, Auth CTA */}
           <div className="flex items-center gap-2 sm:gap-3">
+            <AccessibilityMenuButton />
 
             {/* Notification Bell (Only for logged in students) */}
             {isAuthenticated && (
