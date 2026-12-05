@@ -17,7 +17,7 @@
   body {
     background-color: var(--background);
     color: var(--foreground);
-    font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--font-sans);
     min-height: 100vh;
     overflow-x: hidden;
     text-rendering: optimizeLegibility;
@@ -102,7 +102,7 @@
   z-index: 10;
 }
 
-/* Subtle organic collage tilts (1-1.7 deg for calm readability) */
+/* Subtle organic collage tilts */
 .tilt-1 {
   transform: rotate(0.9deg);
 }
@@ -258,7 +258,14 @@
 /* ACCESSIBILITY MODES (Dyslexia, Color Blindness, Text Scale, Warm Paper)    */
 /* ========================================================================== */
 
+html[data-font="lexend"] {
+  --font-sans: var(--font-lexend), Verdana, Arial, sans-serif;
+  --font-serif: var(--font-lexend), Verdana, Arial, sans-serif;
+}
+
 html[data-font="lexend"] body,
+html[data-font="lexend"] .font-sans,
+html[data-font="lexend"] .font-serif,
 html[data-font="lexend"] .font-sans-ui,
 html[data-font="lexend"] .font-editorial,
 html[data-font="lexend"] .font-handwritten,
@@ -267,7 +274,14 @@ html[data-font="lexend"] .font-display-hero {
   font-style: normal !important;
 }
 
+html[data-font="atkinson"] {
+  --font-sans: var(--font-atkinson), var(--font-lexend), Verdana, Arial, sans-serif;
+  --font-serif: var(--font-atkinson), var(--font-lexend), Verdana, Arial, sans-serif;
+}
+
 html[data-font="atkinson"] body,
+html[data-font="atkinson"] .font-sans,
+html[data-font="atkinson"] .font-serif,
 html[data-font="atkinson"] .font-sans-ui,
 html[data-font="atkinson"] .font-editorial,
 html[data-font="atkinson"] .font-handwritten,
@@ -292,7 +306,11 @@ html[data-dyslexia="true"] label,
 html[data-dyslexia="true"] input,
 html[data-dyslexia="true"] textarea,
 html[data-dyslexia="true"] select,
-html[data-dyslexia="true"] button {
+html[data-dyslexia="true"] button,
+html[data-dyslexia="true"] h1,
+html[data-dyslexia="true"] h2,
+html[data-dyslexia="true"] h3,
+html[data-dyslexia="true"] h4 {
   letter-spacing: 0.04em !important;
   word-spacing: 0.14em !important;
   line-height: 1.65 !important;
@@ -330,44 +348,47 @@ html[data-reduce-motion="true"] *::after {
   scroll-behavior: auto !important;
 }
 
-/* 1. Red-Green Color Vision Safe (Okabe-Ito Blue vs Orange) */
+/* ========================================================================== */
+/* Color-Blind Safe Palettes (Overriding Tailwind v4 theme variables so       */
+/* ALL opacities, borders, rings, badges & gradients transform cleanly!)      */
+/* ========================================================================== */
+
+/* 1. Red-Green Color Vision Safe (Deuteranopia / Protanopia: Okabe-Ito Blue vs Orange) */
 html[data-cvd="deuteranopia"] {
   --a11y-focus-ring: #38bdf8;
   --c-flame-red: #ea580c;
   --c-flame-crimson: #c2410c;
-}
-
-html[data-cvd="deuteranopia"] .text-emerald-300,
-html[data-cvd="deuteranopia"] .text-emerald-400,
-html[data-cvd="deuteranopia"] .text-emerald-200 {
-  color: #7dd3fc !important;
-}
-
-html[data-cvd="deuteranopia"] .bg-emerald-500,
-html[data-cvd="deuteranopia"] .bg-emerald-600 {
-  background-color: #0284c7 !important;
-}
-
-html[data-cvd="deuteranopia"] [class*="bg-emerald-950"] {
-  background-color: rgba(7, 89, 133, 0.8) !important;
-}
-
-html[data-cvd="deuteranopia"] [class*="border-emerald-"] {
-  border-color: rgba(56, 189, 248, 0.7) !important;
+  /* Positive / Going / Fits timetable (emerald -> Cobalt/Sky Blue) */
+  --color-emerald-200: #bae6fd;
+  --color-emerald-300: #7dd3fc;
+  --color-emerald-400: #38bdf8;
+  --color-emerald-500: #0284c7;
+  --color-emerald-600: #0369a1;
+  --color-emerald-950: #082f49;
+  /* Alert / Crimson / Red (rose & red -> High-Contrast Orange/Amber) */
+  --color-rose-200: #fed7aa;
+  --color-rose-300: #fdba74;
+  --color-rose-400: #fb923c;
+  --color-rose-500: #ea580c;
+  --color-rose-600: #c2410c;
+  --color-rose-950: #431407;
+  --color-red-200: #fed7aa;
+  --color-red-300: #fdba74;
+  --color-red-400: #fb923c;
+  --color-red-500: #ea580c;
+  --color-red-600: #c2410c;
+  --color-red-950: #431407;
 }
 
 html[data-cvd="deuteranopia"] .text-\[\#ff2d55\],
 html[data-cvd="deuteranopia"] .text-\[\#ff4d6d\],
-html[data-cvd="deuteranopia"] .text-rose-300,
-html[data-cvd="deuteranopia"] .text-rose-400,
-html[data-cvd="deuteranopia"] .text-red-400 {
+html[data-cvd="deuteranopia"] .text-\[\#ff6b81\],
+html[data-cvd="deuteranopia"] .text-\[\#ff758f\] {
   color: #fb923c !important;
 }
 
 html[data-cvd="deuteranopia"] .bg-\[\#ff2d55\],
-html[data-cvd="deuteranopia"] .bg-\[\#ff2453\],
-html[data-cvd="deuteranopia"] .bg-red-500,
-html[data-cvd="deuteranopia"] .bg-red-600 {
+html[data-cvd="deuteranopia"] .bg-\[\#ff2453\] {
   background-color: #ea580c !important;
 }
 
@@ -384,39 +405,26 @@ html[data-cvd="deuteranopia"] .stamp-urgent {
   background-color: rgba(124, 45, 18, 0.9) !important;
 }
 
-/* 2. Blue-Yellow Color Vision Safe (Tritanopia: Rose vs Cyan-Teal) */
+/* 2. Blue-Yellow Color Vision Safe (Tritanopia: Vivid Rose/Magenta vs Cyan-Teal) */
 html[data-cvd="tritanopia"] {
   --a11y-focus-ring: #fda4af;
-}
-
-html[data-cvd="tritanopia"] .text-amber-300,
-html[data-cvd="tritanopia"] .text-amber-400,
-html[data-cvd="tritanopia"] .text-amber-200 {
-  color: #fda4af !important;
-}
-
-html[data-cvd="tritanopia"] .bg-amber-400,
-html[data-cvd="tritanopia"] .bg-amber-500 {
-  background-color: #e11d48 !important;
-  color: #ffffff !important;
-}
-
-html[data-cvd="tritanopia"] [class*="bg-amber-950"] {
-  background-color: rgba(136, 19, 55, 0.85) !important;
-}
-
-html[data-cvd="tritanopia"] .bg-blue-600,
-html[data-cvd="tritanopia"] .bg-sky-600,
-html[data-cvd="tritanopia"] .bg-emerald-600,
-html[data-cvd="tritanopia"] .bg-emerald-500 {
-  background-color: #0d9488 !important;
-}
-
-html[data-cvd="tritanopia"] .text-sky-200,
-html[data-cvd="tritanopia"] .text-sky-300,
-html[data-cvd="tritanopia"] .text-emerald-300,
-html[data-cvd="tritanopia"] .text-emerald-400 {
-  color: #5eead4 !important;
+  --color-amber-100: #ffe4e6;
+  --color-amber-200: #fecdd3;
+  --color-amber-300: #fda4af;
+  --color-amber-400: #fb7185;
+  --color-amber-500: #e11d48;
+  --color-amber-950: #4c0519;
+  --color-sky-200: #99f6e4;
+  --color-sky-300: #5eead4;
+  --color-sky-400: #2dd4bf;
+  --color-sky-600: #0d9488;
+  --color-sky-950: #042f2e;
+  --color-blue-600: #0d9488;
+  --color-emerald-300: #5eead4;
+  --color-emerald-400: #2dd4bf;
+  --color-emerald-500: #14b8a6;
+  --color-emerald-600: #0d9488;
+  --color-emerald-950: #042f2e;
 }
 
 /* 3. High Contrast Borders */
@@ -427,18 +435,40 @@ html[data-cvd="high-contrast"] footer {
   background-color: #050507 !important;
 }
 
-html[data-cvd="high-contrast"] .text-neutral-400,
-html[data-cvd="high-contrast"] .text-neutral-500,
-html[data-cvd="high-contrast"] .text-\[\#9d93a8\],
-html[data-cvd="high-contrast"] .text-\[\#8a7f96\] {
-  color: #f4f4f5 !important;
+html[data-cvd="high-contrast"] {
+  --color-neutral-300: #ffffff;
+  --color-neutral-400: #f4f4f5;
+  --color-neutral-500: #e4e4e7;
 }
 
-/* Warm Cream Paper Surface (Anti-Halation / Anti-Glare for Dyslexia) */
+/* ========================================================================== */
+/* Warm Cream Paper Surface (Anti-Halation / Anti-Glare for Dyslexia)         */
+/* ========================================================================== */
+html[data-surface="warm-paper"] {
+  --background: #f5ede0;
+  --foreground: #1c1917;
+  --color-neutral-100: #1c1917;
+  --color-neutral-200: #292524;
+  --color-neutral-300: #44403c;
+  --color-neutral-400: #57534e;
+  --color-neutral-500: #57534e;
+  --color-emerald-200: #065f46;
+  --color-emerald-300: #047857;
+  --color-emerald-400: #047857;
+  --color-amber-200: #92400e;
+  --color-amber-300: #92400e;
+  --color-amber-400: #b45309;
+  --color-sky-200: #075985;
+  --color-sky-300: #0369a1;
+  --color-rose-200: #9f1239;
+  --color-rose-300: #be123c;
+  --color-rose-400: #be123c;
+}
+
 html[data-surface="warm-paper"] body,
 html[data-surface="warm-paper"] .bg-scrapbook-board {
-  background-color: #f6efe2 !important;
-  background-image: radial-gradient(rgba(120, 90, 60, 0.08) 1px, transparent 1px) !important;
+  background-color: #f5ede0 !important;
+  background-image: radial-gradient(rgba(120, 90, 60, 0.09) 1px, transparent 1px) !important;
   background-size: 24px 24px !important;
   color: #1c1917 !important;
 }
@@ -450,36 +480,62 @@ html[data-surface="warm-paper"] .bg-\[\#131017\],
 html[data-surface="warm-paper"] .bg-\[\#15121b\],
 html[data-surface="warm-paper"] .bg-\[\#181420\],
 html[data-surface="warm-paper"] .bg-\[\#171422\],
+html[data-surface="warm-paper"] .bg-\[\#16131d\],
 html[data-surface="warm-paper"] .bg-\[\#120f18\],
+html[data-surface="warm-paper"] .bg-\[\#130f1a\]\/95,
+html[data-surface="warm-paper"] .bg-\[\#121016\]\/95,
 html[data-surface="warm-paper"] .bg-\[\#0e0c12\],
 html[data-surface="warm-paper"] .bg-\[\#110e16\],
 html[data-surface="warm-paper"] .bg-\[\#110e17\],
 html[data-surface="warm-paper"] .bg-\[\#15111c\],
 html[data-surface="warm-paper"] .bg-\[\#181422\],
+html[data-surface="warm-paper"] .bg-\[\#1a1523\],
+html[data-surface="warm-paper"] .bg-\[\#1a1422\],
+html[data-surface="warm-paper"] .bg-\[\#1b1524\],
 html[data-surface="warm-paper"] .bg-\[\#1e1926\],
+html[data-surface="warm-paper"] .bg-\[\#22192e\],
+html[data-surface="warm-paper"] .bg-\[\#221c2b\],
+html[data-surface="warm-paper"] .bg-\[\#251b26\],
 html[data-surface="warm-paper"] .bg-\[\#120e18\]\/95,
 html[data-surface="warm-paper"] .bg-\[\#0d0a11\]\/90,
 html[data-surface="warm-paper"] .bg-\[\#09080c\] {
-  background-color: #fffcf5 !important;
+  background-color: #fffdf8 !important;
   color: #1c1917 !important;
-  border-color: #d6cbb5 !important;
+  border-color: #cfc2ab !important;
 }
 
 html[data-surface="warm-paper"] .text-white,
-html[data-surface="warm-paper"] .text-neutral-100,
-html[data-surface="warm-paper"] .text-neutral-200 {
+html[data-surface="warm-paper"] .text-\[\#f4f3f6\] {
   color: #1c1917 !important;
 }
 
-html[data-surface="warm-paper"] .text-neutral-300,
-html[data-surface="warm-paper"] .text-neutral-400,
 html[data-surface="warm-paper"] .text-\[\#cfc6da\],
+html[data-surface="warm-paper"] .text-\[\#d6cbdf\],
 html[data-surface="warm-paper"] .text-\[\#b9b0c7\],
 html[data-surface="warm-paper"] .text-\[\#9d93a8\],
 html[data-surface="warm-paper"] .text-\[\#8a7f96\] {
   color: #44403c !important;
 }
 
+html[data-surface="warm-paper"] .border-white\/5,
+html[data-surface="warm-paper"] .border-white\/10,
+html[data-surface="warm-paper"] .border-white\/15,
+html[data-surface="warm-paper"] .border-\[\#26202e\],
+html[data-surface="warm-paper"] .border-\[\#2b2438\],
+html[data-surface="warm-paper"] .border-\[\#2e263b\],
+html[data-surface="warm-paper"] .border-\[\#322942\],
+html[data-surface="warm-paper"] .border-\[\#352c44\],
+html[data-surface="warm-paper"] .border-\[\#262030\] {
+  border-color: #cfc2ab !important;
+}
+
+html[data-surface="warm-paper"] .bg-white\/5,
+html[data-surface="warm-paper"] .bg-white\/10,
+html[data-surface="warm-paper"] .bg-white\/15 {
+  background-color: rgba(120, 90, 60, 0.08) !important;
+}
+
+/* Keep solid dark/vivid CTA buttons & status banners legible in Warm Paper mode */
 html[data-surface="warm-paper"] .bg-\[\#ff2d55\],
 html[data-surface="warm-paper"] .bg-\[\#ff2453\],
 html[data-surface="warm-paper"] .bg-emerald-600,
@@ -488,24 +544,79 @@ html[data-surface="warm-paper"] .bg-sky-600,
 html[data-surface="warm-paper"] .bg-blue-600,
 html[data-surface="warm-paper"] .bg-red-600,
 html[data-surface="warm-paper"] .bg-purple-600,
+html[data-surface="warm-paper"] .bg-neutral-900\/90,
+html[data-surface="warm-paper"] .bg-black\/70,
+html[data-surface="warm-paper"] .bg-black\/75,
 html[data-surface="warm-paper"] [class*="bg-emerald-950"],
 html[data-surface="warm-paper"] [class*="bg-amber-950"],
 html[data-surface="warm-paper"] [class*="bg-sky-950"],
 html[data-surface="warm-paper"] [class*="bg-rose-950"],
-html[data-surface="warm-paper"] [class*="bg-red-950"] {
+html[data-surface="warm-paper"] [class*="bg-red-950"],
+html[data-surface="warm-paper"] [class*="bg-purple-950"] {
   color: #ffffff !important;
+}
+
+html[data-surface="warm-paper"] [class*="bg-emerald-950"] {
+  background-color: #065f46 !important;
+  color: #ffffff !important;
+}
+
+html[data-surface="warm-paper"] [class*="bg-amber-950"] {
+  background-color: #92400e !important;
+  color: #ffffff !important;
+}
+
+html[data-surface="warm-paper"] [class*="bg-sky-950"] {
+  background-color: #075985 !important;
+  color: #ffffff !important;
+}
+
+html[data-surface="warm-paper"] [class*="bg-rose-950"],
+html[data-surface="warm-paper"] [class*="bg-red-950"] {
+  background-color: #9f1239 !important;
+  color: #ffffff !important;
+}
+
+html[data-surface="warm-paper"] [class*="bg-purple-950"] {
+  background-color: #581c87 !important;
+  color: #ffffff !important;
+}
+
+html[data-surface="warm-paper"][data-cvd="deuteranopia"] [class*="bg-emerald-950"] {
+  background-color: #075985 !important;
+}
+
+html[data-surface="warm-paper"][data-cvd="deuteranopia"] [class*="bg-rose-950"],
+html[data-surface="warm-paper"][data-cvd="deuteranopia"] [class*="bg-red-950"] {
+  background-color: #9a3412 !important;
 }
 
 html[data-surface="warm-paper"] .bg-\[\#ff2d55\] *,
 html[data-surface="warm-paper"] .bg-\[\#ff2453\] *,
 html[data-surface="warm-paper"] .bg-emerald-600 *,
+html[data-surface="warm-paper"] .bg-emerald-500 *,
 html[data-surface="warm-paper"] .bg-sky-600 *,
+html[data-surface="warm-paper"] .bg-blue-600 *,
+html[data-surface="warm-paper"] .bg-purple-600 *,
+html[data-surface="warm-paper"] [class*="from-\[\#e11d48\]"] *,
+html[data-surface="warm-paper"] [class*="from-\[\#ff2d55\]"] *,
 html[data-surface="warm-paper"] [class*="bg-emerald-950"] *,
 html[data-surface="warm-paper"] [class*="bg-amber-950"] *,
 html[data-surface="warm-paper"] [class*="bg-sky-950"] *,
 html[data-surface="warm-paper"] [class*="bg-rose-950"] *,
-html[data-surface="warm-paper"] [class*="bg-red-950"] * {
+html[data-surface="warm-paper"] [class*="bg-red-950"] *,
+html[data-surface="warm-paper"] [class*="bg-purple-950"] * {
   color: #ffffff !important;
+}
+
+/* Keep warm-paper + deuteranopia consistent */
+html[data-surface="warm-paper"][data-cvd="deuteranopia"] {
+  --color-emerald-200: #075985;
+  --color-emerald-300: #0369a1;
+  --color-emerald-400: #0284c7;
+  --color-rose-200: #9a3412;
+  --color-rose-300: #c2410c;
+  --color-rose-400: #c2410c;
 }
 
 html[data-surface="warm-paper"] input,
@@ -513,5 +624,5 @@ html[data-surface="warm-paper"] textarea,
 html[data-surface="warm-paper"] select {
   background-color: #ffffff !important;
   color: #1c1917 !important;
-  border-color: #bfb299 !important;
+  border-color: #b8aa90 !important;
 }

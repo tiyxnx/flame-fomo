@@ -161,6 +161,9 @@ interface AppContextType {
 
   // Accessibility Controls (Dyslexia, Color Vision Deficiency, Surface & Typography)
   accessibility: AccessibilityPreferences;
+  isAccessibilityOpen: boolean;
+  openAccessibility: () => void;
+  closeAccessibility: () => void;
   updateAccessibility: (updated: Partial<AccessibilityPreferences>) => void;
   resetAccessibility: () => void;
 
@@ -211,6 +214,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isEventFeedbackModalOpen, setIsEventFeedbackModalOpen] = useState(false);
   const [selectedEventForFeedback, setSelectedEventForFeedback] = useState<EventItem | null>(null);
   const [isSiteFeedbackOpen, setIsSiteFeedbackOpen] = useState(false);
+  const [isAccessibilityOpen, setIsAccessibilityOpen] = useState(false);
+
+  const openAccessibility = () => setIsAccessibilityOpen(true);
+  const closeAccessibility = () => setIsAccessibilityOpen(false);
 
   const [readNotifIds, setReadNotifIds] = useState<string[]>([]);
   const [myCreatedEventIds, setMyCreatedEventIds] = useState<string[]>([]);
@@ -1485,6 +1492,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         logout,
         updateProfile,
         accessibility,
+        isAccessibilityOpen,
+        openAccessibility,
+        closeAccessibility,
         updateAccessibility,
         resetAccessibility,
         toggleSaveEvent,

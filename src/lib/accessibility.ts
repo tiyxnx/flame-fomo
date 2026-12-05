@@ -13,6 +13,11 @@ export const DEFAULT_ACCESSIBILITY_PREFS: AccessibilityPreferences = {
 
 export const ACCESSIBILITY_STORAGE_KEY = 'flame_fomo_accessibility_prefs';
 
+let hasLoadedStorageOnce = false;
+let cachedRawJson: string | null = null;
+let cachedPrefsSnapshot: AccessibilityPreferences = DEFAULT_ACCESSIBILITY_PREFS;
+const a11yListeners = new Set<() => void>();
+
 export function normalizeAccessibilityPrefs(
   raw: Partial<AccessibilityPreferences> | null | undefined
 ): AccessibilityPreferences {
@@ -37,10 +42,6 @@ export function normalizeAccessibilityPrefs(
   };
 }
 
-let cachedRawJson: string | null = null;
-let cachedPrefsSnapshot: AccessibilityPreferences = DEFAULT_ACCESSIBILITY_PREFS;
-const a11yListeners = new Set<() => void>();
-
 export function subscribeAccessibilityPrefs(listener: () => void): () => void {
   a11yListeners.add(listener);
   return () => a11yListeners.delete(listener);
@@ -48,13 +49,23 @@ export function subscribeAccessibilityPrefs(listener: () => void): () => void {
 
 export function getAccessibilitySnapshot(): AccessibilityPreferences {
   if (typeof window === 'undefined') return DEFAULT_ACCESSIBILITY_PREFS;
-  const raw = safeStorageGet(ACCESSIBILITY_STORAGE_KEY);
-  if (raw === cachedRawJson) {
+  if (!hasLoadedStorageOnce) {
+    hasLoadedStorageOnce = true;
+    const raw = safeStorageGet(ACCESSIBILITY_STORAGE_KEY);
+    if (raw) {
+      cachedRawJson = raw;
+      const parsed = safeJsonParse<Partial<AccessibilityPreferences> | null>(raw, null);
+      cachedPrefsSnapshot = normalizeAccessibilityPrefs(parsed);
+    }
     return cachedPrefsSnapshot;
   }
-  cachedRawJson = raw;
-  const parsed = safeJsonParse<Partial<AccessibilityPreferences> | null>(raw, null);
-  cachedPrefsSnapshot = normalizeAccessibilityPrefs(parsed);
+
+  const raw = safeStorageGet(ACCESSIBILITY_STORAGE_KEY);
+  if (raw && raw !== cachedRawJson) {
+    cachedRawJson = raw;
+    const parsed = safeJsonParse<Partial<AccessibilityPreferences> | null>(raw, null);
+    cachedPrefsSnapshot = normalizeAccessibilityPrefs(parsed);
+  }
   return cachedPrefsSnapshot;
 }
 
@@ -65,9 +76,11 @@ export function loadAccessibilityPrefs(): AccessibilityPreferences {
 export function saveAccessibilityPrefs(prefs: AccessibilityPreferences): void {
   const normalized = normalizeAccessibilityPrefs(prefs);
   const serialized = JSON.stringify(normalized);
+  hasLoadedStorageOnce = true;
   cachedRawJson = serialized;
   cachedPrefsSnapshot = normalized;
   safeStorageSet(ACCESSIBILITY_STORAGE_KEY, serialized);
+  applyAccessibilityToDom(normalized);
   a11yListeners.forEach((fn) => fn());
 }
 

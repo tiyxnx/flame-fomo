@@ -15,7 +15,8 @@ import {
   ExternalLink,
   ChevronDown,
   MessageSquare,
-  FileText
+  FileText,
+  Accessibility
 } from 'lucide-react';
 
 export const Header: React.FC = () => {
@@ -33,6 +34,7 @@ export const Header: React.FC = () => {
     events,
     openOnboarding,
     openSiteFeedback,
+    openAccessibility,
   } = useApp();
 
   const [isNotifOpen, setIsNotifOpen] = useState(false);
@@ -269,6 +271,17 @@ export const Header: React.FC = () => {
                     >
                       <Sparkles className="w-3.5 h-3.5 text-rose-400" />
                       <span>Retake Student Quiz</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        openAccessibility();
+                        setIsUserMenuOpen(false);
+                      }}
+                      className="w-full text-left px-3 py-2 rounded-lg text-xs text-sky-300 hover:bg-white/5 hover:text-sky-200 flex items-center gap-2 cursor-pointer"
+                    >
+                      <Accessibility className="w-3.5 h-3.5" />
+                      <span>Accessibility &amp; Display</span>
                     </button>
 
                     <button

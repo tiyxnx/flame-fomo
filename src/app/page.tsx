@@ -22,7 +22,7 @@ import { ExternalRegModal } from '@/components/ExternalRegModal';
 import { InAppReminder } from '@/components/InAppReminder';
 import { FloatingPlanWidget } from '@/components/FloatingPlanWidget';
 import { EventFeedbackModal } from '@/components/EventFeedbackModal';
-import { ReadingRulerOverlay } from '@/components/AccessibilityMenu';
+import { AccessibilityModal, ReadingRulerOverlay } from '@/components/AccessibilityMenu';
 
 import { LoginGate } from '@/components/LoginGate';
 
@@ -90,6 +90,7 @@ export default function App() {
 
       {/* System Modals */}
       <AuthModal />
+      <AccessibilityModal />
       <OnboardingModal isMandatory={needsQuiz} />
       {isAuthenticated && !needsQuiz && (
         <>
