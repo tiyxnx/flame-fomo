@@ -167,7 +167,10 @@ export function generateIcsSchedule(events: EventItem[], classes: ClassScheduleI
 
     const targetDate = new Date(today);
     targetDate.setDate(today.getDate() + daysUntil);
-    const dateStr = targetDate.toISOString().split('T')[0];
+    const y = targetDate.getFullYear();
+    const m = String(targetDate.getMonth() + 1).padStart(2, '0');
+    const d = String(targetDate.getDate()).padStart(2, '0');
+    const dateStr = `${y}-${m}-${d}`;
 
     const { start, end } = parseEventDateTimeRange(dateStr, `${cls.timeStart} - ${cls.timeEnd}`);
     const startIso = formatToGoogleUtcIso(start);

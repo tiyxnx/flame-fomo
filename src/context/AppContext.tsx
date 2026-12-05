@@ -1,12 +1,12 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useMemo } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import { 
   UserProfile, 
   EventItem, 
   EventCategory, 
   NotificationItem, 
-  ClassScheduleItem,
   EventFeedbackItem,
   SiteFeedbackSubmission
 } from '@/types';
@@ -46,6 +46,23 @@ import {
   syncEventSafe,
   upsertProfileSafe,
 } from '@/lib/supabaseSync';
+import { isEventPublished } from '@/lib/dateUtils';
+import { getEventScheduleConflict } from '@/lib/recommendations';
+import { useClientClock } from '@/lib/useClientClock';
+
+function createUniqueId(prefix: string): string {
+  return `${prefix}-${Date.now()}`;
+}
+
+function getCreatedEventsStorageKey(email?: string): string | null {
+  const clean = (email || '').toLowerCase().trim();
+  return clean ? `flame_fomo_created_events_${clean}` : null;
+}
+
+function getClubPostsStorageKey(email?: string): string | null {
+  const clean = (email || '').toLowerCase().trim();
+  return clean ? `flame_fomo_posted_clubs_${clean}` : null;
+}
 
 interface ClashInfo {
   event: EventItem;
@@ -95,7 +112,7 @@ interface AppContextType {
   isCreateEventOpen: boolean;
   createEventInitialType: 'event' | 'application';
   eventToEdit: EventItem | null;
-  openCreateEvent: (initialType?: 'event' | 'application' | any) => void;
+  openCreateEvent: (initialType?: 'event' | 'application' | unknown) => void;
   openEditEvent: (event: EventItem) => void;
   closeCreateEvent: () => void;
 
@@ -140,23 +157,30 @@ interface AppContextType {
   createEvent: (eventData: Omit<EventItem, 'id' | 'created_at'>) => { success: boolean; error?: string };
   checkUserPostLimit: (email?: string) => EventPostRateLimitResult;
   updateEvent: (eventId: string, eventData: Partial<EventItem>) => void;
+  publishScheduledEvent: (eventId: string) => void;
   deleteEvent: (eventId: string) => void;
   markNotificationsAsRead: () => void;
   myCreatedEventIds: string[];
+  postedClubs: string[];
   isUserAuthor: (event: EventItem) => boolean;
+  isEventVisibleToCurrentUser: (event: EventItem) => boolean;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 const LOCAL_STORAGE_USER_KEY = 'flame_fomo_user_profile';
 const LOCAL_STORAGE_EVENTS_KEY = 'flame_fomo_events';
-const LOCAL_STORAGE_NOTIFS_KEY = 'flame_fomo_notifications';
+
+const INITIAL_NORMALIZED_SEEDS: EventItem[] = INITIAL_SEED_EVENTS.map((s) => normalizeEventItem(s)).filter(
+  (e): e is EventItem => Boolean(e)
+);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { nowMs: clientClockNowMs, isReady: isClockReady } = useClientClock();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [isAuthLoading, setIsAuthLoading] = useState<boolean>(true);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [events, setEvents] = useState<EventItem[]>(INITIAL_SEED_EVENTS);
+  const [events, setEvents] = useState<EventItem[]>(INITIAL_NORMALIZED_SEEDS);
   const [currentTab, setCurrentTab] = useState<'home' | 'explore' | 'applications' | 'my-plan' | 'campus-map' | 'profile'>('home');
 
   // Modals state
@@ -173,7 +197,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [selectedEventForFeedback, setSelectedEventForFeedback] = useState<EventItem | null>(null);
   const [isSiteFeedbackOpen, setIsSiteFeedbackOpen] = useState(false);
 
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [readNotifIds, setReadNotifIds] = useState<string[]>([]);
   const [myCreatedEventIds, setMyCreatedEventIds] = useState<string[]>([]);
   const inFlightSessionRef = useRef<{ key: string; promise: Promise<void> } | null>(null);
 
@@ -205,7 +229,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       'evt-app-first-cut-auditions-2026',
     ];
 
-    const mergeAndNormalizeEvents = (rawList: any[]): EventItem[] => {
+    const mergeAndNormalizeEvents = (rawList: unknown[]): EventItem[] => {
       const normalized = rawList
         .map((item) => normalizeEventItem(item))
         .filter((e): e is EventItem => Boolean(e))
@@ -238,36 +262,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     };
 
-    // 1. Load cached events defensively (never let storage errors block auth)
-    const storedEventsRaw = safeStorageGet(LOCAL_STORAGE_EVENTS_KEY);
-    const parsedStoredEvents = safeJsonParse<any[] | null>(storedEventsRaw, null);
-    if (Array.isArray(parsedStoredEvents) && parsedStoredEvents.length > 0) {
-      const merged = mergeAndNormalizeEvents(parsedStoredEvents);
-      setEvents(merged);
-      persistEventsCacheSafely(LOCAL_STORAGE_EVENTS_KEY, merged);
-    } else {
-      const seeds = mergeAndNormalizeEvents(INITIAL_SEED_EVENTS);
-      setEvents(seeds);
-      persistEventsCacheSafely(LOCAL_STORAGE_EVENTS_KEY, seeds);
-    }
+    // 1. Hydrate cached events asynchronously & clean legacy non-scoped keys
+    Promise.resolve().then(() => {
+      if (!isMounted) return;
+      const storedEventsRaw = safeStorageGet(LOCAL_STORAGE_EVENTS_KEY);
+      const parsedStoredEvents = safeJsonParse<unknown[] | null>(storedEventsRaw, null);
+      if (Array.isArray(parsedStoredEvents) && parsedStoredEvents.length > 0) {
+        const merged = mergeAndNormalizeEvents(parsedStoredEvents);
+        setEvents(merged);
+        persistEventsCacheSafely(LOCAL_STORAGE_EVENTS_KEY, merged);
+      } else {
+        persistEventsCacheSafely(LOCAL_STORAGE_EVENTS_KEY, INITIAL_NORMALIZED_SEEDS);
+      }
+      safeStorageRemove('flame_fomo_last_sync_lifeatflame');
 
-    const storedCreated = safeJsonParse<string[]>(
-      safeStorageGet('flame_fomo_my_created_event_ids'),
-      []
-    );
-    if (Array.isArray(storedCreated)) {
-      setMyCreatedEventIds(storedCreated.filter((id) => typeof id === 'string'));
-    }
-    safeStorageRemove('flame_fomo_last_sync_lifeatflame');
-
-    // 2. Capture any OAuth redirect error from URL before session checks run
-    const urlOAuthError = consumeOAuthErrorFromUrl();
-    if (urlOAuthError) {
-      setAuthError(urlOAuthError);
-    }
+      // 2. Capture any OAuth redirect error from URL before session checks run
+      const urlOAuthError = consumeOAuthErrorFromUrl();
+      if (urlOAuthError) {
+        setAuthError(urlOAuthError);
+      }
+    });
 
     // 3. Deduplicated session verification & profile synchronization
-    const syncAuthenticatedSession = async (session: any): Promise<void> => {
+    const syncAuthenticatedSession = async (session: Session): Promise<void> => {
       const rawEmail = session?.user?.email;
       if (!rawEmail || typeof rawEmail !== 'string') return;
 
@@ -344,7 +361,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const isStudent = role === 'student';
 
           // Strict cross-user isolation: only use cached profile if email matches exact authenticated account
-          const cachedRaw = safeJsonParse<any>(safeStorageGet(LOCAL_STORAGE_USER_KEY), null);
+          const cachedRaw = safeJsonParse<Record<string, unknown> | null>(safeStorageGet(LOCAL_STORAGE_USER_KEY), null);
           const cachedSameUser =
             cachedRaw &&
             typeof cachedRaw.flame_email === 'string' &&
@@ -352,10 +369,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               ? cachedRaw
               : null;
 
+          // Load per-account created event IDs & posted clubs history
+          const createdKey = getCreatedEventsStorageKey(confirmedEmail);
+          const clubsKey = getClubPostsStorageKey(confirmedEmail);
+          const storedAccountCreated = createdKey
+            ? safeJsonParse<string[]>(safeStorageGet(createdKey), [])
+            : [];
+          const storedAccountClubs = clubsKey
+            ? safeJsonParse<string[]>(safeStorageGet(clubsKey), [])
+            : [];
+          if (isMounted) {
+            setMyCreatedEventIds(Array.isArray(storedAccountCreated) ? storedAccountCreated : []);
+          }
+
           const { profile: existingProfile } = await fetchProfileSafe(confirmedEmail);
           if (!isMounted) return;
 
-          const fallbackName = session.user.user_metadata?.full_name || session.user.user_metadata?.name;
+          const fallbackName =
+            typeof session.user.user_metadata?.full_name === 'string'
+              ? session.user.user_metadata.full_name
+              : typeof session.user.user_metadata?.name === 'string'
+                ? session.user.user_metadata.name
+                : undefined;
 
           let finalProfile: UserProfile;
           if (existingProfile) {
@@ -372,6 +407,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                       favourite_categories: [],
                     }
                   : {}),
+                posted_events: Array.from(
+                  new Set([
+                    ...(Array.isArray(existingProfile.posted_events) ? existingProfile.posted_events : []),
+                    ...(Array.isArray(storedAccountCreated) ? storedAccountCreated : []),
+                  ])
+                ),
+                posted_clubs: Array.from(
+                  new Set([
+                    ...(Array.isArray(existingProfile.posted_clubs) ? existingProfile.posted_clubs : []),
+                    ...(Array.isArray(storedAccountClubs) ? storedAccountClubs : []),
+                  ])
+                ),
                 favourite_events: existingProfile.favourite_events ?? cachedSameUser?.favourite_events ?? [],
                 quiz_completed:
                   existingProfile.quiz_completed ?? cachedSameUser?.quiz_completed,
@@ -484,15 +531,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
     } else {
       // Local/demo fallback when Supabase env vars are absent
-      const storedUser = safeJsonParse<any>(safeStorageGet(LOCAL_STORAGE_USER_KEY), null);
-      if (storedUser?.flame_email) {
-        const normalized = normalizeUserProfile(storedUser, storedUser.flame_email);
-        setUser(normalized);
-        if (getUserRole(normalized.flame_email) === 'student' && !normalized.quiz_completed) {
-          setIsOnboardingOpen(true);
+      Promise.resolve().then(() => {
+        if (!isMounted) return;
+        const storedUser = safeJsonParse<Record<string, unknown> | null>(safeStorageGet(LOCAL_STORAGE_USER_KEY), null);
+        if (storedUser && typeof storedUser.flame_email === 'string') {
+          const normalized = normalizeUserProfile(storedUser, storedUser.flame_email);
+          setUser(normalized);
+          const createdKey = getCreatedEventsStorageKey(normalized.flame_email);
+          const storedCreated = createdKey
+            ? safeJsonParse<string[]>(safeStorageGet(createdKey), [])
+            : [];
+          setMyCreatedEventIds(Array.isArray(storedCreated) ? storedCreated : []);
+          if (getUserRole(normalized.flame_email) === 'student' && !normalized.quiz_completed) {
+            setIsOnboardingOpen(true);
+          }
         }
-      }
-      setIsAuthLoading(false);
+        setIsAuthLoading(false);
+      });
     }
 
     return () => {
@@ -502,23 +557,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, []);
 
-  // Derive FOMO deadline awareness alerts automatically from all events & applications
-  useEffect(() => {
-    if (!events || events.length === 0) return;
-    const notifs: NotificationItem[] = events
-      .filter((ev) => ev.registration_deadline)
+  // Derive deadline awareness alerts cleanly (ignoring unpublished future scheduled posts)
+  const notifications = useMemo<NotificationItem[]>(() => {
+    if (!events || events.length === 0) return [];
+    const effectiveNow = isClockReady ? clientClockNowMs : 0;
+    return events
+      .filter((ev) => ev.registration_deadline && (effectiveNow === 0 || isEventPublished(ev, effectiveNow)))
       .map((ev) => ({
         id: `notif-${ev.id}`,
         title: ev.item_type === 'application' ? 'Application Deadline Approaching!' : 'Registration Closing Soon!',
         message: `${ev.event_name} deadline: ${ev.registration_deadline}`,
         eventId: ev.id,
         deadline: ev.registration_deadline || '',
-        type: 'urgent_deadline',
-        read: false,
+        type: 'urgent_deadline' as const,
+        read: readNotifIds.includes(`notif-${ev.id}`),
         timestamp: 'Upcoming',
       }));
-    setNotifications(notifs);
-  }, [events]);
+  }, [events, readNotifIds, clientClockNowMs, isClockReady]);
 
   // Save events to local storage on change
   const saveEventsToStorage = (updated: EventItem[]) => {
@@ -549,7 +604,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const openOnboarding = () => setIsOnboardingOpen(true);
   const closeOnboarding = () => setIsOnboardingOpen(false);
 
-  const openCreateEvent = (initialType?: 'event' | 'application' | any) => {
+  const openCreateEvent = (initialType?: 'event' | 'application' | unknown) => {
     const cleanType: 'event' | 'application' = initialType === 'application' ? 'application' : 'event';
     if (!user) {
       openAuthModal(cleanType === 'application' ? 'Sign in with an authorized Club or Admin email to post applications.' : 'Sign in with an authorized Club or Admin email to post events.');
@@ -618,7 +673,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const currentFeedback = targetEvent.feedback || [];
     const newEntry: EventFeedbackItem = {
-      id: `efb-${Date.now()}`,
+      id: createUniqueId('efb'),
       email: emailKey,           // Preserved internally for moderator inspection
       author_email: emailKey,    // Only accessible to authorized admin moderator
       name: authorName,          // Public label remains strictly "Anonymous student"
@@ -668,7 +723,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ): Promise<boolean> => {
     const newEntry: SiteFeedbackSubmission = {
       ...submission,
-      id: `sfb-${Date.now()}`,
+      id: createUniqueId('sfb'),
       created_at: new Date().toISOString(),
     };
 
@@ -723,7 +778,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         console.error('Google OAuth error:', error.message);
         throw error;
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       safeStorageRemove('flame_pending_oauth_signin');
       console.error('Error initiating Google OAuth:', e);
       throw e;
@@ -782,10 +837,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           };
         }
         return { success: true };
-      } catch (err: any) {
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : undefined;
         return {
           success: false,
-          error: err.message || 'Unable to send verification email right now. Please sign in with FLAME Google.',
+          error: message || 'Unable to send verification email right now. Please sign in with FLAME Google.',
         };
       }
     }
@@ -823,8 +879,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (error) {
         return { success: false, error: error.message || 'Invalid or expired code. Please try signing in with FLAME Google.' };
       }
-    } catch (err: any) {
-      return { success: false, error: err.message || 'Verification failed. Please try again.' };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : undefined;
+      return { success: false, error: message || 'Verification failed. Please try again.' };
     }
 
     const role = getUserRole(trimmed);
@@ -866,6 +923,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const logout = async () => {
     safeStorageRemove('flame_pending_oauth_signin');
     saveUserToStorage(null);
+    setMyCreatedEventIds([]);
     setIsOnboardingOpen(false);
     setSelectedEventForDetail(null);
     setSelectedEventForFeedback(null);
@@ -926,39 +984,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const checkForScheduleClash = (event: EventItem): { hasClash: boolean; conflictTitle: string; conflictTime: string } => {
     if (!user || !event.date) return { hasClash: false, conflictTitle: '', conflictTime: '' };
 
-    // Parse event day of week
-    const eventDate = new Date(event.date);
-    if (isNaN(eventDate.getTime())) return { hasClash: false, conflictTitle: '', conflictTime: '' };
-    const dayNames: ('Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday')[] = [
-      'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
-    ];
-    const eventDay = dayNames[eventDate.getDay()];
+    // 1. Check clash against academic timetable classes via shared recommendation helper
+    const timetableClash = getEventScheduleConflict(event, user.academic_timetable);
+    if (timetableClash) {
+      return timetableClash;
+    }
 
-    // 1. Check clash against academic timetable classes
+    // 2. Check clash against other going events on the same date
     const rawRange = event.time_start_end || '';
     const eventStart = event.time_start || rawRange.split('-')[0]?.trim();
     const eventEnd = event.time_end || rawRange.split('-')[1]?.trim();
 
-    if (eventStart && eventEnd) {
-      for (const scheduledClass of user.academic_timetable || []) {
-        if (scheduledClass.day === eventDay) {
-          // Compare time overlap (e.g. "14:15" vs "15:00")
-          if (
-            (eventStart >= scheduledClass.timeStart && eventStart < scheduledClass.timeEnd) ||
-            (eventEnd > scheduledClass.timeStart && eventEnd <= scheduledClass.timeEnd) ||
-            (eventStart <= scheduledClass.timeStart && eventEnd >= scheduledClass.timeEnd)
-          ) {
-            return {
-              hasClash: true,
-              conflictTitle: scheduledClass.courseName,
-              conflictTime: `${scheduledClass.day} ${scheduledClass.timeStart} - ${scheduledClass.timeEnd}`,
-            };
-          }
-        }
-      }
-    }
-
-    // 2. Check clash against other going events on the same date
     for (const goingId of user.going_events || []) {
       if (goingId === event.id) continue;
       const otherEvt = events.find((e) => e.id === goingId);
@@ -972,7 +1008,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           eventStart &&
           eventEnd &&
           ((eventStart >= otherStart && eventStart < otherEnd) ||
-            (eventEnd > otherStart && eventEnd <= otherEnd))
+            (eventEnd > otherStart && eventEnd <= otherEnd) ||
+            (eventStart <= otherStart && eventEnd >= otherEnd))
         ) {
           return {
             hasClash: true,
@@ -1131,7 +1168,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const nowMs = Date.now();
-    const newId = `evt-${nowMs}`;
+    const newId = createUniqueId('evt');
     const normalizedNewEvent = normalizeEventItem({
       ...eventData,
       id: newId,
@@ -1147,16 +1184,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const updated = [normalizedNewEvent, ...events];
     saveEventsToStorage(updated);
 
-    const existingIds = safeJsonParse<string[]>(
-      safeStorageGet('flame_fomo_my_created_event_ids'),
-      []
-    );
-    const nextIds = Array.isArray(existingIds) ? [...existingIds, newId] : [newId];
-    safeStorageSet('flame_fomo_my_created_event_ids', JSON.stringify(nextIds));
+    const normalized = userEmail.toLowerCase().trim();
+    const createdKey = getCreatedEventsStorageKey(normalized);
+    const existingIds = createdKey
+      ? safeJsonParse<string[]>(safeStorageGet(createdKey), [])
+      : [];
+    const nextIds = Array.from(new Set([...(Array.isArray(existingIds) ? existingIds : []), newId]));
+    if (createdKey) {
+      safeStorageSet(createdKey, JSON.stringify(nextIds));
+    }
     setMyCreatedEventIds(nextIds);
 
+    // Save club name + event ID for this club/organizer account
+    const clubsKey = getClubPostsStorageKey(normalized);
+    const organizerTrimmed = normalizedNewEvent.organizer.trim();
+    const nextClubs = Array.from(
+      new Set([
+        ...(user?.posted_clubs || []),
+        ...(organizerTrimmed ? [organizerTrimmed] : []),
+      ])
+    );
+    if (clubsKey) {
+      safeStorageSet(clubsKey, JSON.stringify(nextClubs));
+    }
+    if (user) {
+      updateProfile({
+        posted_events: Array.from(new Set([...(user.posted_events || []), newId])),
+        posted_clubs: nextClubs,
+      });
+    }
+
     // Save timestamp to local audit history for instant enforcement
-    const normalized = userEmail.toLowerCase().trim();
     const history = safeJsonParse<number[]>(
       safeStorageGet(`flame_fomo_post_history_${normalized}`),
       []
@@ -1188,6 +1246,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
+  const publishScheduledEvent = (eventId: string) => {
+    const targetEvent = events.find((e) => e.id === eventId);
+    if (!targetEvent) return;
+    if (!canUserEditEvent(user?.flame_email, targetEvent, myCreatedEventIds.includes(eventId))) {
+      return;
+    }
+    const cleanedReq = (targetEvent.requirements_eligibility || '')
+      .replace(/\[PUBLISH_AT:\s*[^\]]+\]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    updateEvent(eventId, {
+      status: 'Upcoming',
+      publish_at: undefined,
+      requirements_eligibility: cleanedReq || undefined,
+    });
+  };
+
   const deleteEvent = (eventId: string) => {
     const targetEvent = events.find((e) => e.id === eventId);
     if (targetEvent && !canUserDeleteEvent(user?.flame_email, targetEvent, myCreatedEventIds.includes(eventId))) {
@@ -1203,15 +1279,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updateProfile({
         saved_events: (user.saved_events || []).filter((id) => id !== eventId),
         going_events: (user.going_events || []).filter((id) => id !== eventId),
+        posted_events: (user.posted_events || []).filter((id) => id !== eventId),
       });
     }
 
-    const existingIds = safeJsonParse<string[]>(
-      safeStorageGet('flame_fomo_my_created_event_ids'),
-      []
-    );
+    const createdKey = getCreatedEventsStorageKey(user?.flame_email);
+    const existingIds = createdKey
+      ? safeJsonParse<string[]>(safeStorageGet(createdKey), [])
+      : [];
     const nextIds = Array.isArray(existingIds) ? existingIds.filter((id) => id !== eventId) : [];
-    safeStorageSet('flame_fomo_my_created_event_ids', JSON.stringify(nextIds));
+    if (createdKey) {
+      safeStorageSet(createdKey, JSON.stringify(nextIds));
+    }
     setMyCreatedEventIds(nextIds);
 
     if (isSupabaseConfigured()) {
@@ -1222,7 +1301,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const markNotificationsAsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    setReadNotifIds((prev) => Array.from(new Set([...prev, ...notifications.map((n) => n.id)])));
   };
 
   // RBAC Permission checks based on authenticated user email
@@ -1247,6 +1326,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const isUserAuthor = (event: EventItem): boolean => {
     return canEditEvent(event);
+  };
+
+  const postedClubs = useMemo(() => {
+    if (!user || !canCreateEvents) return [];
+    const cleanEmail = user.flame_email.toLowerCase().trim();
+    const clubs = new Set<string>();
+    if (clubName) clubs.add(clubName);
+    for (const c of user.posted_clubs || []) {
+      if (c.trim()) clubs.add(c.trim());
+    }
+    for (const evt of events) {
+      const submittedBy = (evt.submitted_by || '').toLowerCase().trim();
+      const matched =
+        submittedBy === cleanEmail ||
+        myCreatedEventIds.includes(evt.id) ||
+        (user.posted_events || []).includes(evt.id) ||
+        (isClubOrganizer && canUserEditEvent(cleanEmail, evt, false));
+      if (matched && evt.organizer?.trim()) {
+        clubs.add(evt.organizer.trim());
+      }
+    }
+    return Array.from(clubs);
+  }, [user, canCreateEvents, clubName, events, myCreatedEventIds, isClubOrganizer]);
+
+  const isEventVisibleToCurrentUser = (event: EventItem): boolean => {
+    const effectiveNow = isClockReady ? clientClockNowMs : 0;
+    if (effectiveNow === 0) {
+      return event.status !== 'Scheduled' && !event.publish_at;
+    }
+    if (isEventPublished(event, effectiveNow)) return true;
+    return isAdmin || isUserAuthor(event);
   };
 
   const unreadNotificationsCount = notifications.filter((n) => !n.read).length;
@@ -1321,10 +1431,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createEvent,
         checkUserPostLimit,
         updateEvent,
+        publishScheduledEvent,
         deleteEvent,
         markNotificationsAsRead,
         myCreatedEventIds,
+        postedClubs,
         isUserAuthor,
+        isEventVisibleToCurrentUser,
       }}
     >
       {children}

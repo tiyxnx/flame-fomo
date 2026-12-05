@@ -10,37 +10,37 @@ import {
   Star, 
   Bookmark, 
   Check, 
-  AlertCircle,
-  ExternalLink,
-  Users,
   Edit3,
   Trash2,
-  MessageSquare
+  MessageSquare,
+  Sparkles,
+  AlertTriangle
 } from 'lucide-react';
-import { 
-  getEventSavedCount, 
-  getEventGoingCount, 
-  getEventFavouriteCount 
-} from '@/lib/constants';
-import { formatEventDateRange, isMultiDayEvent } from '@/lib/dateUtils';
+import { getEventSavedCount } from '@/lib/constants';
+import { formatEventDateRange, isMultiDayEvent, getEffectiveEventStatus } from '@/lib/dateUtils';
+import { getEventScheduleConflict } from '@/lib/recommendations';
+import { useClientClock } from '@/lib/useClientClock';
 
 interface EventCardProps {
   event: EventItem;
   rotationIndex?: number; // 0, 1, 2, 3 to produce subtle 1-3 deg organic collage tilt
+  recommendationReason?: string;
 }
 
-export const EventCard: React.FC<EventCardProps> = ({ event, rotationIndex = 0 }) => {
+export const EventCard: React.FC<EventCardProps> = ({
+  event,
+  rotationIndex = 0,
+  recommendationReason,
+}) => {
   const {
     user,
     isAuthenticated,
     savedEventIds,
     goingEventIds,
     favouriteEventIds,
-    favouriteCategories,
     toggleSaveEvent,
     toggleGoingEvent,
     toggleFavouriteEvent,
-    toggleFavouriteCategory,
     openAuthModal,
     openEventDetail,
     openEditEvent,
@@ -50,18 +50,16 @@ export const EventCard: React.FC<EventCardProps> = ({ event, rotationIndex = 0 }
     canEditEvent,
   } = useApp();
 
+  const { isReady: isClockReady, todayStr, nowMs } = useClientClock();
+
   const isSaved = savedEventIds.includes(event.id);
   const isGoing = goingEventIds.includes(event.id);
   const isFavourited = favouriteEventIds.includes(event.id);
-  const eventCategoryList = Array.isArray(event.categories) && event.categories.length > 0
-    ? event.categories
-    : (event.category ? event.category.split(',').map((c: string) => c.trim()) : []);
-  const isFavCategory = eventCategoryList.some((c) => (favouriteCategories as string[]).includes(c));
-  const isCancelled = event.status === 'Cancelled';
+  const effectiveStatus = isClockReady ? getEffectiveEventStatus(event, nowMs) : event.status;
+  const isScheduledPost = effectiveStatus === 'Scheduled';
+  const isCancelled = effectiveStatus === 'Cancelled';
 
   const savedCount = getEventSavedCount(event, savedEventIds);
-  const goingCount = getEventGoingCount(event, goingEventIds);
-  const favCount = getEventFavouriteCount(event, favouriteEventIds);
   
   // RBAC Permission: Admin can edit any; Club can edit their own; Student can edit none
   const isAuthor = isUserAuthor(event);
@@ -72,35 +70,26 @@ export const EventCard: React.FC<EventCardProps> = ({ event, rotationIndex = 0 }
     event.requirements_eligibility?.includes('[TENTATIVE]')
   );
 
-  const [todayStr, setTodayStr] = React.useState('');
-  React.useEffect(() => {
-    const today = new Date();
-    // Adjust to local date string yyyy-mm-dd
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-    const day = String(today.getDate()).padStart(2, '0');
-    setTodayStr(`${year}-${month}-${day}`);
-  }, []);
-
-  const isDatePassed = todayStr ? event.date < todayStr : false;
-  const isCompleted = event.status === 'Completed' || isDatePassed;
+  const isDatePassed = isClockReady && todayStr ? event.date < todayStr : false;
+  const isCompleted = effectiveStatus === 'Completed' || isDatePassed;
   const averageRating = (event.ratings?.length || 0) > 0 
-    ? (event.ratings!.reduce((sum: number, r: any) => sum + r.score, 0) / event.ratings!.length).toFixed(1)
+    ? (event.ratings!.reduce((sum: number, r: { email: string; score: number }) => sum + r.score, 0) / event.ratings!.length).toFixed(1)
     : null;
 
-  // Check if past deadline for Closed state
-  const [isPastDeadline, setIsPastDeadline] = React.useState(false);
+  const isPastDeadline = (() => {
+    if (!isClockReady || !event.registration_deadline) return false;
+    const raw = event.registration_deadline.replace(' ', 'T');
+    const iso = raw.length === 10 ? `${raw}T23:59:59` : raw.length === 16 ? `${raw}:00` : raw;
+    const deadlineMs = new Date(iso).getTime();
+    return !isNaN(deadlineMs) && deadlineMs < nowMs;
+  })();
 
-  React.useEffect(() => {
-    if (event.registration_deadline) {
-      const deadlineDate = new Date(event.registration_deadline);
-      if (!isNaN(deadlineDate.getTime()) && deadlineDate < new Date()) {
-        setIsPastDeadline(true);
-      }
-    }
-  }, [event.registration_deadline]);
-
-  const isRegistrationClosed = event.status === 'Registration Closed' || isPastDeadline;
+  const timetable = user?.academic_timetable || [];
+  const showScheduleIndicator =
+    isAuthenticated && timetable.length > 0 && !isCompleted && !isCancelled && event.item_type !== 'application';
+  const scheduleConflict = showScheduleIndicator
+    ? getEventScheduleConflict(event, timetable)
+    : null;
 
   // Apply grayscale only for events that are over
   const applyGrayscaleFilter = isCompleted;
@@ -181,14 +170,26 @@ export const EventCard: React.FC<EventCardProps> = ({ event, rotationIndex = 0 }
           </div>
         )}
 
-        {/* Registration Fee pinned to top-left of photo (if present) */}
-        {event.registration_fee && (
-          <div className="absolute top-2 left-2 z-10">
+        {/* Registration Fee & Recommendation / Scheduled Badges */}
+        <div className="absolute top-2 left-2 z-10 flex flex-wrap gap-1 max-w-[75%]">
+          {event.registration_fee && (
             <span className="inline-block px-2.5 py-0.5 text-[10px] font-bold tracking-tight rounded-full bg-emerald-950/90 text-emerald-300 border border-emerald-500/40 shadow-sm backdrop-blur-xs">
               {event.registration_fee.toLowerCase() === 'free' ? 'FREE' : `🎟️ ${event.registration_fee}`}
             </span>
-          </div>
-        )}
+          )}
+          {isScheduledPost && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-950/90 text-amber-200 border border-amber-500/40 shadow-sm backdrop-blur-xs">
+              <Clock className="w-2.5 h-2.5" />
+              Scheduled
+            </span>
+          )}
+          {recommendationReason && !isScheduledPost && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-[#131017]/90 text-amber-300 border border-amber-400/40 shadow-sm backdrop-blur-xs truncate max-w-full">
+              <Sparkles className="w-2.5 h-2.5 shrink-0" />
+              <span className="truncate">{recommendationReason}</span>
+            </span>
+          )}
+        </div>
 
         {/* Tentative Badge pinned to top-right of photo */}
         {isTentative && !isCancelled && (
@@ -352,6 +353,26 @@ export const EventCard: React.FC<EventCardProps> = ({ event, rotationIndex = 0 }
             </>
           )}
         </div>
+
+        {/* Timetable Schedule Fit / Clash Indicator */}
+        {showScheduleIndicator && (
+          <div className="flex items-center">
+            {scheduleConflict ? (
+              <span
+                className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-300 bg-amber-950/60 border border-amber-500/30 px-2 py-0.5 rounded-full truncate max-w-full"
+                title={`Overlaps with ${scheduleConflict.conflictTitle} (${scheduleConflict.conflictTime})`}
+              >
+                <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
+                <span className="truncate">Clashes: {scheduleConflict.conflictTitle}</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300 bg-emerald-950/50 border border-emerald-500/25 px-2 py-0.5 rounded-full">
+                <Check className="w-2.5 h-2.5 shrink-0" />
+                <span>Fits your timetable</span>
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Organizer annotation in formal nice cute font & clean status indicators */}
         <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/5">

@@ -9,8 +9,6 @@ import {
 } from '@/types';
 import { 
   EVENT_CATEGORIES, 
-  VENUE_ZONES, 
-  VENUE_LOCATIONS_MAP,
   ALL_COHORTS,
   UG_COHORTS,
   BDES_COHORTS,
@@ -20,32 +18,126 @@ import {
 import { 
   ALL_CAMPUS_LOCATIONS, 
   OFFICIAL_CAMPUS_BUILDINGS,
-  OfficialBuilding
 } from '@/lib/campusLocations';
+import { getLocalIsoDate, getOffsetLocalIsoDate } from '@/lib/dateUtils';
 import { 
   X, 
-  Check,
-  Sparkles, 
-  Calendar, 
   Clock, 
   MapPin, 
-  Users, 
+  Sparkles,
   CheckCircle2,
   Upload,
   Trash2,
-  AlertCircle,
   Phone,
-  Search,
-  ChevronDown,
-  Compass,
-  Navigation,
-  LocateFixed
+  Search
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
+function parseScheduleDefaults(eventToEdit: EventItem | null) {
+  if (eventToEdit?.publish_at) {
+    const d = new Date(eventToEdit.publish_at);
+    if (!isNaN(d.getTime()) && (eventToEdit.status === 'Scheduled' || d.getTime() > Date.now())) {
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return {
+        mode: 'schedule' as const,
+        date: getLocalIsoDate(d),
+        time: `${hh}:${mm}`,
+      };
+    }
+  }
+  return {
+    mode: 'now' as const,
+    date: getLocalIsoDate(),
+    time: '09:00',
+  };
+}
+
+function parseEligibilityDefaults(eventToEdit: EventItem | null) {
+  if (!eventToEdit) {
+    return { cohorts: ['All'] as string[], note: '' };
+  }
+  const cleanReq = (eventToEdit.requirements_eligibility || '')
+    .replace('[TENTATIVE]', '')
+    .replace(/\[FEE:\s*[^\]]+\]/g, '')
+    .replace(/\[POC_NAME:\s*[^\]]+\]/g, '')
+    .replace(/\[POC_NUMBER:\s*[^\]]+\]/g, '')
+    .replace(/\[MAP_PIN:\s*[^\]]+\]/g, '')
+    .replace(/\[NEAREST_LOC:\s*[^\]]+\]/g, '')
+    .replace(/\[TYPE:\s*[^\]]+\]/g, '')
+    .replace(/\[INTERVIEW:\s*[^\]]+\]/g, '')
+    .replace(/\[HAS_INTERVIEW\]/g, '')
+    .replace(/\[START_DATE:\s*[^\]]+\]/g, '')
+    .replace(/\[END_DATE:\s*[^\]]+\]/g, '')
+    .replace(/\[PUBLISH_AT:\s*[^\]]+\]/g, '')
+    .trim();
+
+  if (!cleanReq || cleanReq.toLowerCase().includes('open to all') || cleanReq.toLowerCase() === 'all') {
+    return { cohorts: ['All'], note: '' };
+  }
+  if (cleanReq.toLowerCase().includes('ug only')) {
+    return { cohorts: [...UG_COHORTS], note: '' };
+  }
+  if (cleanReq.toLowerCase().includes('pg only')) {
+    return { cohorts: [...PG_COHORTS], note: '' };
+  }
+  const found = ALL_COHORTS.filter(
+    (c) =>
+      new RegExp(`\\b${c.replace(' ', '\\s*')}\\b`, 'i').test(cleanReq) ||
+      cleanReq.toLowerCase().includes(c.toLowerCase())
+  );
+  if (found.length > 0) {
+    const noteMatch = cleanReq.match(/\(([^)]+)\)/);
+    return { cohorts: found, note: noteMatch ? noteMatch[1].trim() : '' };
+  }
+  return { cohorts: ['All'], note: cleanReq };
+}
+
+function parseLocationDefaults(eventToEdit: EventItem | null) {
+  if (!eventToEdit) {
+    return {
+      selectedCampusLocId: null as string | null,
+      isCustomLocation: false,
+      nearestLandmarkId: 'room-apj001',
+      customMapPin: null as { x: number; y: number } | null,
+    };
+  }
+  const req = eventToEdit.requirements_eligibility || '';
+  const pinMatch = req.match(/\[MAP_PIN:\s*([\d.]+),\s*([\d.]+)\]/);
+  const nearMatch = req.match(/\[NEAREST_LOC:\s*([^\]]+)\]/);
+  const customMapPin = pinMatch ? { x: parseFloat(pinMatch[1]), y: parseFloat(pinMatch[2]) } : null;
+  const nearestLandmarkId = nearMatch ? nearMatch[1].trim() : 'room-apj001';
+
+  if (pinMatch || nearMatch) {
+    return { selectedCampusLocId: null, isCustomLocation: true, nearestLandmarkId, customMapPin };
+  }
+  const found = ALL_CAMPUS_LOCATIONS.find(
+    (l) => l.name.toLowerCase() === (eventToEdit.room_specific || '').toLowerCase()
+  );
+  if (found) {
+    return { selectedCampusLocId: found.id, isCustomLocation: false, nearestLandmarkId, customMapPin: null };
+  }
+  return {
+    selectedCampusLocId: null,
+    isCustomLocation: Boolean(eventToEdit.room_specific),
+    nearestLandmarkId,
+    customMapPin: null,
+  };
+}
+
 export const CreateEventModal: React.FC = () => {
+  const { isCreateEventOpen, canCreateEvents, eventToEdit, createEventInitialType } = useApp();
+  if (!isCreateEventOpen || !canCreateEvents) return null;
+
+  return (
+    <CreateEventModalForm
+      key={`${eventToEdit?.id || 'new'}:${createEventInitialType}`}
+    />
+  );
+};
+
+const CreateEventModalForm: React.FC = () => {
   const { 
-    isCreateEventOpen, 
     closeCreateEvent, 
     createEvent, 
     checkUserPostLimit,
@@ -54,50 +146,87 @@ export const CreateEventModal: React.FC = () => {
     user,
     createEventInitialType,
     defaultOrganizerName,
-    canCreateEvents,
   } = useApp();
 
-  const [submitError, setSubmitError] = useState<string>('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const initialDefaultDate = getOffsetLocalIsoDate(1);
+  const initialLocDefaults = parseLocationDefaults(eventToEdit);
+  const initialCohortDefaults = parseEligibilityDefaults(eventToEdit);
+  const initialScheduleDefaults = parseScheduleDefaults(eventToEdit);
+  const initialDeadlineParts = eventToEdit?.registration_deadline
+    ? eventToEdit.registration_deadline.split(' ')
+    : ['', '23:59'];
 
   // Form State
-  const [itemType, setItemType] = useState<'event' | 'application'>('event');
-  const [eventName, setEventName] = useState('');
-  const [selectedCategories, setSelectedCategories] = useState<EventCategory[]>(['Workshop']);
-  const [startDate, setStartDate] = useState('2026-10-08');
-  const [endDate, setEndDate] = useState('2026-10-08');
-  const [isTentative, setIsTentative] = useState(false);
-  const [tentativeNote, setTentativeNote] = useState('');
-  const [timeStart, setTimeStart] = useState('17:00');
-  const [timeEnd, setTimeEnd] = useState('18:30');
-  const [venueZone, setVenueZone] = useState<VenueZone>('Academics');
-  const [roomSpecific, setRoomSpecific] = useState('');
-  const [isCustomRoom, setIsCustomRoom] = useState(false);
+  const [itemType, setItemType] = useState<'event' | 'application'>(
+    eventToEdit ? (eventToEdit.item_type || 'event') : (createEventInitialType || 'event')
+  );
+  const [eventName, setEventName] = useState(eventToEdit?.event_name || '');
+  const [selectedCategories, setSelectedCategories] = useState<EventCategory[]>(() => {
+    if (eventToEdit?.categories && eventToEdit.categories.length > 0) {
+      return eventToEdit.categories as EventCategory[];
+    }
+    if (eventToEdit?.category) {
+      const parts = eventToEdit.category.split(',').map((c) => c.trim()).filter(Boolean) as EventCategory[];
+      if (parts.length > 0) return parts;
+    }
+    return ['Workshop'];
+  });
+  const [startDate, setStartDate] = useState(
+    eventToEdit ? (eventToEdit.startDate || eventToEdit.date || initialDefaultDate) : initialDefaultDate
+  );
+  const [endDate, setEndDate] = useState(
+    eventToEdit ? (eventToEdit.endDate || eventToEdit.startDate || eventToEdit.date || initialDefaultDate) : initialDefaultDate
+  );
+  const [isTentative, setIsTentative] = useState(() =>
+    Boolean(
+      eventToEdit &&
+        (eventToEdit.is_tentative ||
+          eventToEdit.time_start_end?.toLowerCase().includes('tentative') ||
+          eventToEdit.requirements_eligibility?.includes('[TENTATIVE]'))
+    )
+  );
+  const [tentativeNote, setTentativeNote] = useState(eventToEdit?.tentative_note || '');
+  const [timeStart, setTimeStart] = useState(eventToEdit?.time_start || '17:00');
+  const [timeEnd, setTimeEnd] = useState(eventToEdit?.time_end || '18:30');
+  const [venueZone, setVenueZone] = useState<VenueZone>(eventToEdit?.venue_zone || 'Academics');
+  const [roomSpecific, setRoomSpecific] = useState(eventToEdit?.room_specific || '');
 
   // Searchable Campus Location & Custom Mapping
-  const [locationSearch, setLocationSearch] = useState('');
+  const [locationSearch, setLocationSearch] = useState(eventToEdit?.room_specific || '');
   const [isLocationDropdownOpen, setIsLocationDropdownOpen] = useState(false);
-  const [selectedCampusLocId, setSelectedCampusLocId] = useState<string | null>(null);
-  const [isCustomLocation, setIsCustomLocation] = useState(false);
-  const [nearestLandmarkId, setNearestLandmarkId] = useState<string>('room-apj001');
-  const [customMapPin, setCustomMapPin] = useState<{ x: number; y: number } | null>(null);
+  const [selectedCampusLocId, setSelectedCampusLocId] = useState<string | null>(initialLocDefaults.selectedCampusLocId);
+  const [isCustomLocation, setIsCustomLocation] = useState(initialLocDefaults.isCustomLocation);
+  const [nearestLandmarkId, setNearestLandmarkId] = useState<string>(initialLocDefaults.nearestLandmarkId);
+  const [customMapPin, setCustomMapPin] = useState<{ x: number; y: number } | null>(initialLocDefaults.customMapPin);
   const [isMapPickerOpen, setIsMapPickerOpen] = useState(false);
   const [locationCategoryFilter, setLocationCategoryFilter] = useState<string>('All');
   const locationDropdownRef = useRef<HTMLDivElement>(null);
-  const [organizer, setOrganizer] = useState('');
-  const [pocName, setPocName] = useState('');
-  const [pocNumber, setPocNumber] = useState('');
-  const [hasInterview, setHasInterview] = useState(false);
-  const [interviewDetails, setInterviewDetails] = useState('');
-  const [description, setDescription] = useState('');
-  const [registrationDeadlineDate, setRegistrationDeadlineDate] = useState('');
-  const [registrationDeadlineTime, setRegistrationDeadlineTime] = useState('23:59');
-  const [registrationLink, setRegistrationLink] = useState('');
-  const [registrationFee, setRegistrationFee] = useState('');
-  const [selectedCohorts, setSelectedCohorts] = useState<string[]>(['All']);
-  const [customEligibilityNote, setCustomEligibilityNote] = useState('');
-  const [eventImage, setEventImage] = useState('');
-  const [status, setStatus] = useState<EventStatus>('Upcoming');
+  const [organizer, setOrganizer] = useState(
+    eventToEdit?.organizer || defaultOrganizerName || (user?.name ? `${user.name} / Student Org` : 'FLAME Student Initiative')
+  );
+  const [pocName, setPocName] = useState(eventToEdit?.poc_name || '');
+  const [pocNumber, setPocNumber] = useState(eventToEdit?.poc_number || '');
+  const [hasInterview, setHasInterview] = useState(
+    Boolean(eventToEdit && (eventToEdit.has_interview || eventToEdit.interview_details || eventToEdit.requirements_eligibility?.includes('[HAS_INTERVIEW]')))
+  );
+  const [interviewDetails, setInterviewDetails] = useState(
+    eventToEdit?.interview_details ||
+      eventToEdit?.requirements_eligibility?.match(/\[INTERVIEW:\s*([^\]]+)\]/)?.[1] ||
+      ''
+  );
+  const [description, setDescription] = useState(eventToEdit?.description || '');
+  const [registrationDeadlineDate, setRegistrationDeadlineDate] = useState(initialDeadlineParts[0] || '');
+  const [registrationDeadlineTime, setRegistrationDeadlineTime] = useState(initialDeadlineParts[1] || '23:59');
+  const [registrationLink, setRegistrationLink] = useState(eventToEdit?.registration_link || '');
+  const [registrationFee, setRegistrationFee] = useState(eventToEdit?.registration_fee || '');
+  const [selectedCohorts, setSelectedCohorts] = useState<string[]>(initialCohortDefaults.cohorts);
+  const [customEligibilityNote, setCustomEligibilityNote] = useState(initialCohortDefaults.note);
+  const [eventImage, setEventImage] = useState(eventToEdit?.event_image || '');
+  const [status, setStatus] = useState<EventStatus>(eventToEdit?.status || 'Upcoming');
+  const [publishMode, setPublishMode] = useState<'now' | 'schedule'>(initialScheduleDefaults.mode);
+  const [scheduledDate, setScheduledDate] = useState<string>(initialScheduleDefaults.date);
+  const [scheduledTime, setScheduledTime] = useState<string>(initialScheduleDefaults.time);
   const [errorMsg, setErrorMsg] = useState('');
 
   const isAllSelected = selectedCohorts.includes('All') || (ALL_COHORTS.length > 0 && ALL_COHORTS.every((c) => selectedCohorts.includes(c)));
@@ -115,7 +244,7 @@ export const CreateEventModal: React.FC = () => {
   };
 
   const toggleBundle = (bundle: readonly string[]) => {
-    let current = isAllSelected ? [...ALL_COHORTS] : selectedCohorts.filter((c) => c !== 'All');
+    const current = isAllSelected ? [...ALL_COHORTS] : selectedCohorts.filter((c) => c !== 'All');
     const allInBundlePresent = bundle.every((c) => current.includes(c));
 
     let next: string[];
@@ -134,7 +263,7 @@ export const CreateEventModal: React.FC = () => {
   };
 
   const toggleSingleCohort = (cohort: string) => {
-    let current = isAllSelected ? [...ALL_COHORTS] : selectedCohorts.filter((c) => c !== 'All');
+    const current = isAllSelected ? [...ALL_COHORTS] : selectedCohorts.filter((c) => c !== 'All');
     let next: string[];
     if (current.includes(cohort)) {
       next = current.filter((c) => c !== cohort);
@@ -280,167 +409,6 @@ export const CreateEventModal: React.FC = () => {
     }
   };
 
-  // Pre-fill when editing or initialize fresh
-  useEffect(() => {
-    if (!isCreateEventOpen) return;
-
-    if (eventToEdit) {
-      setItemType(eventToEdit.item_type || 'event');
-      setHasInterview(Boolean(eventToEdit.has_interview || eventToEdit.interview_details || eventToEdit.requirements_eligibility?.includes('[HAS_INTERVIEW]')));
-      setInterviewDetails(
-        eventToEdit.interview_details || 
-        eventToEdit.requirements_eligibility?.match(/\[INTERVIEW:\s*([^\]]+)\]/)?.[1] || 
-        ''
-      );
-      setEventName(eventToEdit.event_name);
-      if (eventToEdit.categories && eventToEdit.categories.length > 0) {
-        setSelectedCategories(eventToEdit.categories as EventCategory[]);
-      } else if (eventToEdit.category) {
-        const parts = eventToEdit.category.split(',').map((c) => c.trim()).filter(Boolean) as EventCategory[];
-        setSelectedCategories(parts.length > 0 ? parts : ['Workshop']);
-      }
-      setStartDate(eventToEdit.startDate || eventToEdit.date || '');
-      setEndDate(eventToEdit.endDate || eventToEdit.startDate || eventToEdit.date || '');
-      setTimeStart(eventToEdit.time_start || '17:00');
-      setTimeEnd(eventToEdit.time_end || '18:30');
-      setVenueZone(eventToEdit.venue_zone);
-      setRoomSpecific(eventToEdit.room_specific || '');
-      setLocationSearch(eventToEdit.room_specific || '');
-
-      const pinMatch = (eventToEdit.requirements_eligibility || '').match(/\[MAP_PIN:\s*([\d.]+),\s*([\d.]+)\]/);
-      if (pinMatch) {
-        setCustomMapPin({ x: parseFloat(pinMatch[1]), y: parseFloat(pinMatch[2]) });
-        setIsCustomLocation(true);
-      } else {
-        setCustomMapPin(null);
-      }
-
-      const nearMatch = (eventToEdit.requirements_eligibility || '').match(/\[NEAREST_LOC:\s*([^\]]+)\]/);
-      if (nearMatch) {
-        setNearestLandmarkId(nearMatch[1].trim());
-        setIsCustomLocation(true);
-      } else {
-        setNearestLandmarkId('room-apj001');
-      }
-
-      if (!pinMatch && !nearMatch) {
-        const found = ALL_CAMPUS_LOCATIONS.find(
-          (l) => l.name.toLowerCase() === (eventToEdit.room_specific || '').toLowerCase()
-        );
-        if (found) {
-          setSelectedCampusLocId(found.id);
-          setIsCustomLocation(false);
-        } else if (eventToEdit.room_specific) {
-          setIsCustomLocation(true);
-        } else {
-          setIsCustomLocation(false);
-          setSelectedCampusLocId(null);
-        }
-      }
-
-      setOrganizer(eventToEdit.organizer);
-      setPocName(eventToEdit.poc_name || '');
-      setPocNumber(eventToEdit.poc_number || '');
-      setDescription(eventToEdit.description);
-      setRegistrationLink(eventToEdit.registration_link || '');
-      const cleanReq = (eventToEdit.requirements_eligibility || '')
-        .replace('[TENTATIVE]', '')
-        .replace(/\[FEE:\s*[^\]]+\]/g, '')
-        .replace(/\[POC_NAME:\s*[^\]]+\]/g, '')
-        .replace(/\[POC_NUMBER:\s*[^\]]+\]/g, '')
-        .replace(/\[MAP_PIN:\s*[^\]]+\]/g, '')
-        .replace(/\[NEAREST_LOC:\s*[^\]]+\]/g, '')
-        .replace(/\[TYPE:\s*[^\]]+\]/g, '')
-        .replace(/\[INTERVIEW:\s*[^\]]+\]/g, '')
-        .replace(/\[HAS_INTERVIEW\]/g, '')
-        .trim();
-
-      if (!cleanReq || cleanReq.toLowerCase().includes('open to all') || cleanReq.toLowerCase() === 'all') {
-        setSelectedCohorts(['All']);
-        setCustomEligibilityNote('');
-      } else if (cleanReq.toLowerCase().includes('ug only')) {
-        setSelectedCohorts([...UG_COHORTS]);
-        setCustomEligibilityNote('');
-      } else if (cleanReq.toLowerCase().includes('pg only')) {
-        setSelectedCohorts([...PG_COHORTS]);
-        setCustomEligibilityNote('');
-      } else {
-        const found = ALL_COHORTS.filter((c) => 
-          new RegExp(`\\b${c.replace(' ', '\\s*')}\\b`, 'i').test(cleanReq) ||
-          cleanReq.toLowerCase().includes(c.toLowerCase())
-        );
-        if (found.length > 0) {
-          setSelectedCohorts(found);
-          const noteMatch = cleanReq.match(/\(([^)]+)\)/);
-          setCustomEligibilityNote(noteMatch ? noteMatch[1].trim() : '');
-        } else {
-          setSelectedCohorts(['All']);
-          setCustomEligibilityNote(cleanReq);
-        }
-      }
-      setEventImage(eventToEdit.event_image || '');
-      setStatus(eventToEdit.status);
-
-      const tentativeDetected = Boolean(
-        eventToEdit.is_tentative || 
-        eventToEdit.time_start_end?.toLowerCase().includes('tentative') ||
-        eventToEdit.requirements_eligibility?.includes('[TENTATIVE]')
-      );
-      setIsTentative(tentativeDetected);
-      setTentativeNote(eventToEdit.tentative_note || '');
-
-      if (eventToEdit.registration_deadline) {
-        const parts = eventToEdit.registration_deadline.split(' ');
-        setRegistrationDeadlineDate(parts[0] || '');
-        setRegistrationDeadlineTime(parts[1] || '23:59');
-      } else {
-        setRegistrationDeadlineDate('');
-        setRegistrationDeadlineTime('23:59');
-      }
-    } else {
-      // Default new item
-      setItemType(createEventInitialType || 'event');
-      setHasInterview(false);
-      setInterviewDetails('');
-      setEventName('');
-      setSelectedCategories(['Workshop']);
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      const tomorrowStr = tomorrow.toISOString().split('T')[0];
-      setStartDate(tomorrowStr);
-      setEndDate(tomorrowStr);
-      setIsTentative(false);
-      setTentativeNote('');
-      setTimeStart('17:00');
-      setTimeEnd('18:30');
-      setVenueZone('Academics');
-      setRoomSpecific('');
-      setLocationSearch('');
-      setSelectedCampusLocId(null);
-      setIsCustomLocation(false);
-      setNearestLandmarkId('room-apj001');
-      setCustomMapPin(null);
-      setIsMapPickerOpen(false);
-      setLocationCategoryFilter('All');
-      setOrganizer(defaultOrganizerName || (user?.name ? `${user.name} / Student Org` : 'FLAME Student Initiative'));
-      setPocName('');
-      setPocNumber('');
-      setDescription('');
-      setRegistrationDeadlineDate('');
-      setRegistrationDeadlineTime('23:59');
-      setRegistrationLink('');
-      setRegistrationFee('');
-      setSelectedCohorts(['All']);
-      setCustomEligibilityNote('');
-      setEventImage('');
-      setStatus('Upcoming');
-      setIsCustomRoom(false);
-    }
-    setErrorMsg('');
-  }, [eventToEdit, isCreateEventOpen, user, createEventInitialType, defaultOrganizerName]);
-
-  if (!isCreateEventOpen || !canCreateEvents) return null;
-
   // Handle File Upload from device (Phone / Laptop)
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -541,7 +509,32 @@ export const CreateEventModal: React.FC = () => {
       return;
     }
 
-    const primaryCategory = selectedCategories[0];
+    let publishAtIso: string | undefined;
+    if (publishMode === 'schedule') {
+      if (!scheduledDate || !scheduledTime) {
+        setErrorMsg('Please select a date and time for your scheduled post.');
+        return;
+      }
+      const parsedPublish = new Date(`${scheduledDate}T${scheduledTime}:00`);
+      if (isNaN(parsedPublish.getTime())) {
+        setErrorMsg('Invalid scheduled publish date or time.');
+        return;
+      }
+      if (parsedPublish.getTime() <= Date.now()) {
+        setErrorMsg('Scheduled publish time must be in the future, or switch to Publish Immediately.');
+        return;
+      }
+      publishAtIso = parsedPublish.toISOString();
+      eligibilityWithFlag = `${eligibilityWithFlag} [PUBLISH_AT: ${publishAtIso}]`.trim();
+    }
+
+    const finalStatus: EventStatus =
+      publishMode === 'schedule'
+        ? 'Scheduled'
+        : status === 'Scheduled'
+          ? 'Upcoming'
+          : status;
+
     const categoryString = selectedCategories.join(', ');
 
     if (eventToEdit) {
@@ -569,7 +562,8 @@ export const CreateEventModal: React.FC = () => {
         registration_link: registrationLink.trim() || undefined,
         requirements_eligibility: eligibilityWithFlag || undefined,
         event_image: eventImage.trim() || fallbackImage,
-        status: isTentative && status === 'Upcoming' ? 'Upcoming' : status,
+        status: finalStatus,
+        publish_at: publishMode === 'schedule' ? publishAtIso : '',
         is_tentative: isTentative,
         tentative_note: tentativeNote.trim() || undefined,
         registration_fee: registrationFee.trim() || undefined,
@@ -578,7 +572,7 @@ export const CreateEventModal: React.FC = () => {
       // RATE LIMIT CHECK FOR NEW POSTS
       const rateLimitCheck = checkUserPostLimit(user?.flame_email);
       if (!rateLimitCheck.allowed) {
-        setSubmitError(rateLimitCheck.reason || 'Hourly posting limit reached.');
+        setErrorMsg(rateLimitCheck.reason || 'Hourly posting limit reached.');
         return;
       }
 
@@ -606,14 +600,15 @@ export const CreateEventModal: React.FC = () => {
         registration_link: registrationLink.trim() || undefined,
         requirements_eligibility: eligibilityWithFlag || undefined,
         event_image: eventImage.trim() || fallbackImage,
-        status: isTentative && status === 'Upcoming' ? 'Upcoming' : status,
+        status: finalStatus,
+        publish_at: publishAtIso,
         is_tentative: isTentative,
         tentative_note: tentativeNote.trim() || undefined,
         registration_fee: registrationFee.trim() || undefined,
       });
 
       if (res && !res.success) {
-        setSubmitError(res.error || 'Failed to publish event.');
+        setErrorMsg(res.error || 'Failed to publish event.');
         return;
       }
     }
@@ -1780,22 +1775,94 @@ export const CreateEventModal: React.FC = () => {
             )}
           </div>
 
-          {/* 8. Status Selector (When Editing) */}
-          {isEditing && (
-            <div className="p-3 bg-neutral-100 border border-neutral-300 rounded-sm">
-              <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
-                Event Status
+          {/* 8. Publishing Schedule & Status */}
+          <div className="p-3.5 bg-[#181420] border border-[#2b2438] rounded-xl space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-neutral-300 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-[#ff2d55]" />
+                <span>Publishing Schedule</span>
               </label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as EventStatus)}
-                className="w-full px-3 py-1.5 bg-white border border-neutral-300 rounded-sm text-xs font-semibold text-neutral-900"
-              >
-                <option value="Upcoming">Upcoming</option>
-                <option value="Registration Closed">Registration Closed</option>
-                <option value="Cancelled">Cancelled</option>
-                <option value="Completed">Completed / Event Closed</option>
-              </select>
+              <div className="grid grid-cols-2 gap-1.5 bg-[#0e0c12] p-1 rounded-full border border-[#2b2438]">
+                <button
+                  type="button"
+                  onClick={() => setPublishMode('now')}
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
+                    publishMode === 'now'
+                      ? 'bg-gradient-to-r from-[#ff2d55] to-[#e11d48] text-white'
+                      : 'text-neutral-400 hover:text-white'
+                  }`}
+                >
+                  Publish Immediately
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPublishMode('schedule')}
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
+                    publishMode === 'schedule'
+                      ? 'bg-amber-500 text-neutral-950'
+                      : 'text-neutral-400 hover:text-white'
+                  }`}
+                >
+                  Schedule Post
+                </button>
+              </div>
+            </div>
+
+            {publishMode === 'schedule' && (
+              <div className="space-y-2 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-[#9d93a8] mb-1">
+                      Go-Live Date
+                    </label>
+                    <input
+                      type="date"
+                      value={scheduledDate}
+                      min={getLocalIsoDate()}
+                      onChange={(e) => setScheduledDate(e.target.value)}
+                      className="w-full px-3 py-1.5 bg-[#0e0c12] border border-[#2b2438] rounded-lg text-xs text-white focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-[#9d93a8] mb-1">
+                      Go-Live Time
+                    </label>
+                    <input
+                      type="time"
+                      value={scheduledTime}
+                      onChange={(e) => setScheduledTime(e.target.value)}
+                      className="w-full px-3 py-1.5 bg-[#0e0c12] border border-[#2b2438] rounded-lg text-xs text-white focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                </div>
+                <p className="text-[11px] text-amber-300/90">
+                  Hidden from students until <strong>{scheduledDate}</strong> at <strong>{scheduledTime}</strong>, then automatically published live. You can manage or publish it early from Profile.
+                </p>
+              </div>
+            )}
+
+            {isEditing && publishMode === 'now' && (
+              <div className="pt-2 border-t border-[#26202e]">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#9d93a8] mb-1">
+                  Event Status
+                </label>
+                <select
+                  value={status === 'Scheduled' ? 'Upcoming' : status}
+                  onChange={(e) => setStatus(e.target.value as EventStatus)}
+                  className="w-full px-3 py-1.5 bg-[#0e0c12] border border-[#2b2438] rounded-lg text-xs font-semibold text-white"
+                >
+                  <option value="Upcoming">Upcoming</option>
+                  <option value="Registration Closed">Registration Closed</option>
+                  <option value="Cancelled">Cancelled</option>
+                  <option value="Completed">Completed / Event Closed</option>
+                </select>
+              </div>
+            )}
+          </div>
+
+          {errorMsg && (
+            <div className="p-3 bg-red-950/80 border border-red-500/50 rounded-xl text-xs text-red-200 font-semibold">
+              {errorMsg}
             </div>
           )}
 
@@ -1804,7 +1871,7 @@ export const CreateEventModal: React.FC = () => {
             <button
               type="button"
               onClick={closeCreateEvent}
-              className="px-4 py-2 text-xs font-semibold text-neutral-600 hover:text-neutral-900"
+              className="px-4 py-2 text-xs font-semibold text-neutral-400 hover:text-white"
             >
               Cancel
             </button>
@@ -1812,16 +1879,18 @@ export const CreateEventModal: React.FC = () => {
             <button
               type="submit"
               disabled={!isEditing && !rateLimit.allowed}
-              className="px-6 py-2.5 bg-[#c93b2b] hover:bg-[#b02e20] disabled:bg-neutral-400 disabled:cursor-not-allowed text-amber-100 text-xs sm:text-sm font-bold rounded-sm shadow-md transition-transform active:scale-95 flex items-center gap-2"
+              className="px-6 py-2.5 bg-[#c93b2b] hover:bg-[#b02e20] disabled:bg-neutral-600 disabled:cursor-not-allowed text-amber-100 text-xs sm:text-sm font-bold rounded-sm shadow-md transition-transform active:scale-95 flex items-center gap-2"
               title={!isEditing && !rateLimit.allowed ? rateLimit.reason : undefined}
             >
               <Sparkles className="w-4 h-4 text-amber-300" />
               <span>
-                {isEditing 
-                  ? (itemType === 'application' ? 'Update Application Call' : 'Save Changes & Update Bulletin')
-                  : !rateLimit.allowed 
-                    ? `Limit Reached (${rateLimit.count}/2/hr)` 
-                    : (itemType === 'application' ? 'Publish Application' : 'Publish Event to Bulletin')}
+                {publishMode === 'schedule'
+                  ? (isEditing ? 'Save Scheduled Post' : 'Schedule Post')
+                  : isEditing 
+                    ? (itemType === 'application' ? 'Update Application Call' : 'Save Changes & Update Bulletin')
+                    : !rateLimit.allowed 
+                      ? `Limit Reached (${rateLimit.count}/2/hr)` 
+                      : (itemType === 'application' ? 'Publish Application' : 'Publish Event to Bulletin')}
               </span>
             </button>
           </div>

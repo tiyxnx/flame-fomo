@@ -5,6 +5,7 @@ import { useApp } from '@/context/AppContext';
 import { Clock, ExternalLink, Calendar, MapPin, Bookmark, AlertTriangle, ArrowRight } from 'lucide-react';
 import { EventItem } from '@/types';
 import { getSafeExternalUrl } from '@/lib/safety';
+import { useClientClock } from '@/lib/useClientClock';
 
 export const DontForget: React.FC<{ eventsProp?: EventItem[] }> = ({ eventsProp }) => {
   const { 
@@ -18,14 +19,7 @@ export const DontForget: React.FC<{ eventsProp?: EventItem[] }> = ({ eventsProp 
   } = useApp();
   const events = eventsProp || contextEvents;
 
-  const [todayStr, setTodayStr] = React.useState<string>('');
-  const [nowTimestamp, setNowTimestamp] = React.useState<number>(0);
-
-  React.useEffect(() => {
-    const now = new Date();
-    setTodayStr(now.toISOString().split('T')[0]);
-    setNowTimestamp(now.getTime());
-  }, []);
+  const { isReady: isClockReady, todayStr, nowMs: nowTimestamp } = useClientClock();
 
   const parseDeadlineToTime = (deadlineStr?: string): number => {
     if (!deadlineStr) return 0;
@@ -36,7 +30,7 @@ export const DontForget: React.FC<{ eventsProp?: EventItem[] }> = ({ eventsProp 
     return isNaN(dateOnly) ? 0 : dateOnly;
   };
 
-  if (!todayStr || !nowTimestamp) return null;
+  if (!isClockReady || !todayStr || !nowTimestamp) return null;
 
   // 1. Strictly exclude applications & concluded events
   const activeUpcomingEvents = events.filter((e) => {

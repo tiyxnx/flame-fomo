@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import { 
   Bell, 
-  Lock, 
   Sparkles, 
   Calendar, 
   MapPin, 
@@ -12,7 +11,6 @@ import {
   Home, 
   User, 
   LogOut, 
-  Check, 
   ExternalLink,
   ChevronDown,
   MessageSquare,
@@ -310,65 +308,65 @@ export const Header: React.FC = () => {
 
         {/* Mobile Navigation Bar (Only for logged-in students) */}
         {isAuthenticated && (
-          <div className="md:hidden flex items-center justify-around py-2.5 border-t border-white/5 text-xs">
+          <div className="md:hidden flex items-center justify-between gap-0.5 py-2 border-t border-white/5 text-[11px]">
             <button
               onClick={() => handleTabClick('home')}
-              className={`flex flex-col items-center py-1 px-3 rounded-full transition-colors ${
+              className={`flex flex-col items-center py-1 px-2 rounded-full transition-colors flex-1 min-w-0 ${
                 currentTab === 'home' ? 'text-[#ff2d55] font-bold bg-[#ff2d55]/10' : 'text-neutral-400'
               }`}
             >
               <Home className="w-4 h-4 mb-0.5" />
-              <span>Home</span>
+              <span className="truncate">Home</span>
             </button>
 
             <button
               onClick={() => handleTabClick('explore')}
-              className={`flex flex-col items-center py-1 px-3 rounded-full transition-colors ${
+              className={`flex flex-col items-center py-1 px-2 rounded-full transition-colors flex-1 min-w-0 ${
                 currentTab === 'explore' ? 'text-[#ff2d55] font-bold bg-[#ff2d55]/10' : 'text-neutral-400'
               }`}
             >
               <Compass className="w-4 h-4 mb-0.5" />
-              <span>Explore</span>
+              <span className="truncate">Explore</span>
             </button>
 
             <button
               onClick={() => handleTabClick('applications')}
-              className={`flex flex-col items-center py-1 px-3 rounded-full transition-colors ${
+              className={`flex flex-col items-center py-1 px-2 rounded-full transition-colors flex-1 min-w-0 ${
                 currentTab === 'applications' ? 'text-[#ff2d55] font-bold bg-[#ff2d55]/10' : 'text-neutral-400'
               }`}
             >
               <FileText className="w-4 h-4 mb-0.5" />
-              <span>Apply</span>
+              <span className="truncate">Apply</span>
             </button>
 
             <button
               onClick={() => handleTabClick('my-plan')}
-              className={`flex flex-col items-center py-1 px-3 rounded-full relative transition-colors ${
+              className={`flex flex-col items-center py-1 px-2 rounded-full relative transition-colors flex-1 min-w-0 ${
                 currentTab === 'my-plan' ? 'text-[#ff2d55] font-bold bg-[#ff2d55]/10' : 'text-neutral-400'
               }`}
             >
               <Calendar className="w-4 h-4 mb-0.5" />
-              <span>Plan</span>
+              <span className="truncate">Plan</span>
             </button>
 
             <button
               onClick={() => handleTabClick('campus-map')}
-              className={`flex flex-col items-center py-1 px-3 rounded-full relative transition-colors ${
+              className={`flex flex-col items-center py-1 px-2 rounded-full relative transition-colors flex-1 min-w-0 ${
                 currentTab === 'campus-map' ? 'text-[#ff2d55] font-bold bg-[#ff2d55]/10' : 'text-neutral-400'
               }`}
             >
               <MapPin className="w-4 h-4 mb-0.5" />
-              <span>Map</span>
+              <span className="truncate">Map</span>
             </button>
 
             <button
               onClick={() => handleTabClick('profile')}
-              className={`flex flex-col items-center py-1 px-3 rounded-full transition-colors ${
+              className={`flex flex-col items-center py-1 px-2 rounded-full transition-colors flex-1 min-w-0 ${
                 currentTab === 'profile' ? 'text-[#ff2d55] font-bold bg-[#ff2d55]/10' : 'text-neutral-400'
               }`}
             >
               <User className="w-4 h-4 mb-0.5" />
-              <span>Profile</span>
+              <span className="truncate">Profile</span>
             </button>
           </div>
         )}

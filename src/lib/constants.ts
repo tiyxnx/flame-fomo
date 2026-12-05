@@ -853,16 +853,20 @@ export const getEventEndTimestamp = (event: EventItem): number => {
   if (event.time_end) {
     const parts = event.time_end.split(':');
     if (parts.length >= 2) {
-      endHour = parseInt(parts[0], 10) || 23;
-      endMinute = parseInt(parts[1], 10) || 59;
+      const h = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      endHour = !isNaN(h) ? h : 23;
+      endMinute = !isNaN(m) ? m : 59;
     }
   } else if (event.time_start_end && event.time_start_end.includes('-')) {
     const endPart = event.time_start_end.split('-')[1]?.trim();
     if (endPart) {
       const match = endPart.match(/(\d{1,2}):(\d{2})/);
       if (match) {
-        endHour = parseInt(match[1], 10) || 23;
-        endMinute = parseInt(match[2], 10) || 59;
+        const h = parseInt(match[1], 10);
+        const m = parseInt(match[2], 10);
+        endHour = !isNaN(h) ? h : 23;
+        endMinute = !isNaN(m) ? m : 59;
       }
     }
   }
@@ -973,7 +977,7 @@ export const checkEventPostRateLimit = (
         }
       }
     }
-  } catch (e) {
+  } catch {
     // Ignore storage parse errors
   }
 

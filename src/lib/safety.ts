@@ -124,6 +124,7 @@ const VALID_VENUE_ZONES: VenueZone[] = [
 
 const VALID_STATUSES: EventStatus[] = [
   'Upcoming',
+  'Scheduled',
   'Registration Closed',
   'Cancelled',
   'Tentative',
@@ -152,6 +153,7 @@ export function stripEligibilityTags(raw?: string): string {
     .replace(/\[HAS_INTERVIEW\]/g, '')
     .replace(/\[START_DATE:\s*[^\]]+\]/g, '')
     .replace(/\[END_DATE:\s*[^\]]+\]/g, '')
+    .replace(/\[PUBLISH_AT:\s*[^\]]+\]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -177,6 +179,7 @@ export function normalizeEventItem(raw: unknown): EventItem | null {
   const interviewMatch = extractTag(req, 'INTERVIEW');
   const startDateTag = extractTag(req, 'START_DATE');
   const endDateTag = extractTag(req, 'END_DATE');
+  const publishAtTag = extractTag(req, 'PUBLISH_AT');
 
   const rawCat = typeof obj.category === 'string' ? obj.category : 'Workshop';
   const parsedCats =
@@ -266,6 +269,7 @@ export function normalizeEventItem(raw: unknown): EventItem | null {
         req.includes('[TENTATIVE]')
     ),
     registration_fee: (typeof obj.registration_fee === 'string' && obj.registration_fee) || feeMatch || undefined,
+    publish_at: (typeof obj.publish_at === 'string' && obj.publish_at) || publishAtTag || undefined,
     submitted_by: typeof obj.submitted_by === 'string' ? obj.submitted_by : undefined,
     ratings: Array.isArray(obj.ratings) ? obj.ratings : [],
     feedback: Array.isArray(obj.feedback) ? obj.feedback : [],
@@ -318,6 +322,8 @@ export function normalizeUserProfile(
   const favEvents = safeStringArray(obj.favourite_events);
   const catPrefs = safeStringArray(obj.category_preferences) as EventCategory[];
   const favCats = safeStringArray(obj.favourite_categories) as EventCategory[];
+  const postedEvents = safeStringArray(obj.posted_events);
+  const postedClubs = safeStringArray(obj.posted_clubs);
 
   const localQuizDone = safeStorageGet(`flame_fomo_quiz_completed_${cleanEmail}`) === 'true';
   const quizCompleted = !isStudent
@@ -339,6 +345,8 @@ export function normalizeUserProfile(
     going_events: Array.from(new Set(going)),
     favourite_events: Array.from(new Set(favEvents)),
     favourite_categories: favCats,
+    posted_events: Array.from(new Set(postedEvents)),
+    posted_clubs: Array.from(new Set(postedClubs)),
     quiz_completed: quizCompleted,
     created_at: typeof obj.created_at === 'string' ? obj.created_at : new Date().toISOString(),
   };

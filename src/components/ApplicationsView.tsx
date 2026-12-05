@@ -2,12 +2,10 @@
 
 import React, { useState, useMemo } from 'react';
 import { useApp } from '@/context/AppContext';
-import { EventItem } from '@/types';
+import { useClientClock } from '@/lib/useClientClock';
 import { getSafeExternalUrl, getSafePhoneDigits, stripEligibilityTags } from '@/lib/safety';
 import { 
   Search, 
-  Filter, 
-  Calendar, 
   Clock, 
   MapPin, 
   ExternalLink, 
@@ -15,11 +13,7 @@ import {
   Phone, 
   Plus, 
   Users, 
-  AlertCircle, 
-  Sparkles,
   Edit3,
-  CheckCircle2,
-  HelpCircle,
   FileText
 } from 'lucide-react';
 
@@ -43,7 +37,6 @@ const CLOSED_EXPIRED_APP_IDS = new Set([
 export const ApplicationsView: React.FC = () => {
   const { 
     events, 
-    user, 
     isAuthenticated, 
     savedEventIds, 
     toggleSaveEvent, 
@@ -54,36 +47,31 @@ export const ApplicationsView: React.FC = () => {
     isUserAuthor,
     canCreateEvents,
     canEditEvent,
+    isEventVisibleToCurrentUser,
   } = useApp();
+
+  const { isReady: isClockReady, todayStr } = useClientClock();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'closing_soon' | 'has_interview' | 'my_posts'>('all');
-
-  const [todayStr, setTodayStr] = useState('');
-  const [nowMs, setNowMs] = useState(0);
-
-  React.useEffect(() => {
-    const now = new Date();
-    setTodayStr(now.toISOString().split('T')[0]);
-    setNowMs(now.getTime());
-  }, []);
 
   // Filter ONLY items marked as applications AND actively open for students to apply
   const allApplications = useMemo(() => {
     return events.filter((e) => {
       if (e.item_type !== 'application') return false;
+      if (!isEventVisibleToCurrentUser(e)) return false;
       if (e.status === 'Completed' || e.status === 'Registration Closed') return false;
       // Life@FLAME portal items are informational only
       if (e.id.startsWith('lifeatflame-')) return false;
       if (CLOSED_EXPIRED_APP_IDS.has(e.id)) return false;
       // Exclude if registration deadline has passed today
-      if (todayStr && e.registration_deadline) {
+      if (isClockReady && todayStr && e.registration_deadline) {
         const deadlineDate = e.registration_deadline.split(' ')[0];
         if (deadlineDate < todayStr) return false;
       }
       return true;
     });
-  }, [events, todayStr]);
+  }, [events, isClockReady, todayStr, isEventVisibleToCurrentUser]);
 
   // Check if current authenticated user has posted any applications
   const userApplications = useMemo(() => {

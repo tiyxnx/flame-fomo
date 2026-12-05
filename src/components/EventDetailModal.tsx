@@ -8,7 +8,9 @@ import {
   getEventGoingCount,
   getEventFavouriteCount
 } from '@/lib/constants';
-import { formatEventDateRange, isMultiDayEvent } from '@/lib/dateUtils';
+import { formatEventDateRange, isMultiDayEvent, isEventPublished } from '@/lib/dateUtils';
+import { getEventScheduleConflict, getSimilarEventsForEvent } from '@/lib/recommendations';
+import { useClientClock } from '@/lib/useClientClock';
 import { 
   X, 
   Calendar, 
@@ -19,34 +21,33 @@ import {
   Bookmark, 
   Check, 
   ExternalLink, 
-  ShieldAlert, 
   Users, 
-  Share2,
   Edit3,
   Trash2,
   AlertTriangle,
   Ticket,
   MessageSquare,
   Phone,
-  Navigation
+  Navigation,
+  Sparkles
 } from 'lucide-react';
 import { getGoogleCalendarUrl } from '@/lib/googleCalendar';
 import { getSafeExternalUrl, getSafePhoneDigits, stripEligibilityTags } from '@/lib/safety';
 
 export const EventDetailModal: React.FC = () => {
   const {
+    events,
     selectedEventForDetail: event,
+    openEventDetail,
     closeEventDetail,
     isAuthenticated,
     user,
     savedEventIds,
     goingEventIds,
     favouriteEventIds,
-    favouriteCategories,
     toggleSaveEvent,
     toggleGoingEvent,
     toggleFavouriteEvent,
-    toggleFavouriteCategory,
     openAuthModal,
     openEditEvent,
     openEventFeedback,
@@ -57,6 +58,7 @@ export const EventDetailModal: React.FC = () => {
     canEditEvent,
   } = useApp();
 
+  const { nowMs: clockNowMs, isReady: isClockReady } = useClientClock();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   if (!event) return null;
@@ -68,9 +70,20 @@ export const EventDetailModal: React.FC = () => {
   const isCompleted = isEventCompletedOrDone(event);
   
   const averageRating = (event.ratings?.length || 0) > 0 
-    ? (event.ratings!.reduce((sum: number, r: any) => sum + r.score, 0) / event.ratings!.length).toFixed(1)
+    ? (event.ratings!.reduce((sum: number, r: { email: string; score: number }) => sum + r.score, 0) / event.ratings!.length).toFixed(1)
     : null;
-  const userRating = event.ratings?.find((r: any) => r.email === user?.flame_email)?.score || 0;
+
+  const timetable = user?.academic_timetable || [];
+  const scheduleConflict =
+    isAuthenticated && timetable.length > 0 && !isCompleted && !isCancelled && event.item_type !== 'application'
+      ? getEventScheduleConflict(event, timetable)
+      : null;
+
+  const effectiveNow = isClockReady ? clockNowMs : 0;
+  const publishedActiveCandidates = events.filter((e) =>
+    effectiveNow === 0 ? e.status !== 'Scheduled' && !e.publish_at : isEventPublished(e, effectiveNow)
+  );
+  const similarEvents = getSimilarEventsForEvent(event, publishedActiveCandidates, timetable, 3);
 
   const isTentative = Boolean(
     event.is_tentative || 
@@ -531,6 +544,67 @@ export const EventDetailModal: React.FC = () => {
               <span>{isApplication ? 'Fill Application Form' : 'Register Now'}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
+          </div>
+        )}
+
+        {/* Timetable Compatibility Notice */}
+        {isAuthenticated && timetable.length > 0 && !isCompleted && !isCancelled && !isApplication && (
+          <div className={`p-3 rounded-xl mb-5 border text-xs flex items-center gap-2 font-sans-ui ${
+            scheduleConflict
+              ? 'bg-amber-950/50 border-amber-500/40 text-amber-200'
+              : 'bg-emerald-950/40 border-emerald-500/30 text-emerald-200'
+          }`}>
+            {scheduleConflict ? (
+              <>
+                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>
+                  Clashes with your class <strong>{scheduleConflict.conflictTitle}</strong> ({scheduleConflict.conflictTime}).
+                </span>
+              </>
+            ) : (
+              <>
+                <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>Fits cleanly in your saved weekly timetable with no class clashes.</span>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Similar Campus Events Suggestion */}
+        {similarEvents.length > 0 && (
+          <div className="mb-6 pt-4 border-t border-[#262030]">
+            <div className="flex items-center justify-between mb-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Similar Events You Might Like</span>
+              </h4>
+              <span className="text-[10px] text-[#9d93a8]">Based on category, venue &amp; topic</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {similarEvents.map(({ event: simEvt, reasons }) => (
+                <button
+                  key={simEvt.id}
+                  type="button"
+                  onClick={() => openEventDetail(simEvt)}
+                  className="text-left p-3 bg-[#181420] hover:bg-[#221c2b] border border-[#2b2438] hover:border-[#ff2d55]/50 rounded-xl transition-all space-y-1 cursor-pointer"
+                >
+                  <span className="inline-block text-[9px] font-bold uppercase tracking-wider text-[#ff758f]">
+                    {simEvt.category}
+                  </span>
+                  <div className="font-editorial text-xs font-bold text-white line-clamp-2">
+                    {simEvt.event_name}
+                  </div>
+                  <div className="text-[10px] text-[#9d93a8] truncate">
+                    {formatEventDateRange(simEvt, { pretty: true })} · {simEvt.time_start_end}
+                  </div>
+                  {reasons.length > 0 && (
+                    <div className="text-[9px] text-amber-300/90 font-medium truncate">
+                      {reasons.slice(0, 2).join(' · ')}
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 

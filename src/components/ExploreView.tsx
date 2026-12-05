@@ -1,16 +1,16 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useApp } from '@/context/AppContext';
 import { EventCard } from './EventCard';
 import { EmptyStateScrapbook } from './EmptyStateScrapbook';
 import { EVENT_CATEGORIES, isEventActive } from '@/lib/constants';
-import { EventCategory, EventItem } from '@/types';
+import { isEventPublished } from '@/lib/dateUtils';
+import { getEventScheduleConflict, scoreEventForStudent } from '@/lib/recommendations';
+import { useClientClock } from '@/lib/useClientClock';
+import { EventItem } from '@/types';
 import { 
   Search, 
-  Filter, 
-  Calendar, 
-  Clock, 
   Sparkles, 
   Check, 
   X,
@@ -32,24 +32,18 @@ export const ExploreView: React.FC = () => {
     setCurrentTab,
   } = useApp();
 
+  const { isReady: isClockReady, todayStr, tomorrowStr, nowMs: clockNowMs } = useClientClock();
+
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [timeFilter, setTimeFilter] = useState<'All' | 'Today' | 'Tomorrow' | 'This Week' | 'Past'>('All');
   const [fitsMyScheduleOnly, setFitsMyScheduleOnly] = useState(false);
   const [viewMyEventsOnly, setViewMyEventsOnly] = useState(false);
 
-  const [todayStr, setTodayStr] = useState('2026-10-07');
-  const [tomorrowStr, setTomorrowStr] = useState('2026-10-08');
-
-  useEffect(() => {
-    const today = new Date();
-    setTodayStr(today.toISOString().split('T')[0]);
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    setTomorrowStr(tomorrow.toISOString().split('T')[0]);
-  }, []);
-
-  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const anchorEventIds = useMemo(
+    () => Array.from(new Set([...savedEventIds, ...goingEventIds, ...favouriteEventIds])),
+    [savedEventIds, goingEventIds, favouriteEventIds]
+  );
 
   // Events submitted by the authenticated user / current author (excluding applications)
   const userSubmittedEvents = useMemo(() => {
@@ -59,28 +53,10 @@ export const ExploreView: React.FC = () => {
   const hasPostedEvents = userSubmittedEvents.length > 0;
 
   const userInterests = useMemo(() => {
-    return user?.category_preferences || [];
-  }, [user?.category_preferences]);
-
-  // Helper: Extract all categories for an event
-  const getEventCategories = (evt: EventItem): string[] => {
-    if (Array.isArray(evt.categories) && evt.categories.length > 0) {
-      return evt.categories;
-    }
-    if (evt.category) {
-      return evt.category.split(',').map((c) => c.trim()).filter(Boolean);
-    }
-    return [];
-  };
-
-  // Helper: Check if event matches user's mapped interests
-  const doesEventMatchUserInterest = (evt: EventItem, interests: string[]): boolean => {
-    if (!interests || interests.length === 0) return false;
-    const cats = getEventCategories(evt);
-    return cats.some((c) =>
-      interests.some((pref) => pref.toLowerCase() === c.toLowerCase())
+    return Array.from(
+      new Set([...(user?.category_preferences || []), ...(user?.favourite_categories || [])])
     );
-  };
+  }, [user?.category_preferences, user?.favourite_categories]);
 
   // Helper: Calculate most urgent upcoming timestamp (registration deadline or event date/time)
   const getEventSortTimestamp = (evt: EventItem, nowMs: number): number => {
@@ -104,23 +80,35 @@ export const ExploreView: React.FC = () => {
       }
     }
 
-    // If registration deadline is upcoming, prioritize that urgency
     if (deadlineTime !== null && deadlineTime >= nowMs) {
       return deadlineTime;
     }
-    // Otherwise use event date and time
     if (eventDateTime !== null) {
       return eventDateTime;
     }
-    // Fallback
     if (deadlineTime !== null) {
       return deadlineTime;
     }
     return Infinity;
   };
 
+  // Precompute student personalization scores cleanly
+  const personalizationMap = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof scoreEventForStudent>>();
+    if (!isAuthenticated || !user) return map;
+    const effectiveNow = isClockReady ? clockNowMs : 0;
+    const published = events.filter((e) =>
+      effectiveNow === 0 ? e.status !== 'Scheduled' && !e.publish_at : isEventPublished(e, effectiveNow)
+    );
+    for (const evt of events) {
+      map.set(evt.id, scoreEventForStudent(evt, published, user, anchorEventIds));
+    }
+    return map;
+  }, [events, isAuthenticated, user, anchorEventIds, isClockReady, clockNowMs]);
+
   // Filter events
   const filteredEvents = useMemo(() => {
+    const effectiveNow = isClockReady ? clockNowMs : 0;
     return events.filter((evt) => {
       // Applications strictly belong to the Applications tab, never regular events
       if (evt.item_type === 'application') return false;
@@ -128,12 +116,14 @@ export const ExploreView: React.FC = () => {
       const isOwn = isUserAuthor(evt);
       const isOver = evt.status === 'Completed' || (todayStr ? evt.date < todayStr : false);
 
-      // 1. My Events vs All Events visibility rule:
+      // 1. My Events vs All Events visibility rule (scheduled unpublished posts stay hidden from All Events):
       if (viewMyEventsOnly) {
-        // In My Events: only show user's own events (both active & past so author can manage/view them)
         if (!isOwn) return false;
       } else {
-        // In All Events: "don't show their own events if they're over"
+        const published = effectiveNow === 0
+          ? evt.status !== 'Scheduled' && !evt.publish_at
+          : isEventPublished(evt, effectiveNow);
+        if (!published) return false;
         if (isOwn && isOver) {
           return false;
         }
@@ -169,69 +159,48 @@ export const ExploreView: React.FC = () => {
       }
 
       // 5. Time Filter
-      if (timeFilter === 'Today' && evt.date !== todayStr) return false;
-      if (timeFilter === 'Tomorrow' && evt.date !== tomorrowStr) return false;
-      if (timeFilter === 'Past' && evt.date >= todayStr) return false;
+      if (timeFilter === 'Today' && todayStr && evt.date !== todayStr) return false;
+      if (timeFilter === 'Tomorrow' && tomorrowStr && evt.date !== tomorrowStr) return false;
+      if (timeFilter === 'Past' && todayStr && evt.date >= todayStr) return false;
 
-      // 6. "Fits My Schedule" toggle
+      // 6. "Fits My Schedule" toggle (using accurate local day + full-interval overlap check)
       if (fitsMyScheduleOnly && isAuthenticated && user) {
-        const evtDate = new Date(evt.date);
-        const evtDay = dayNames[evtDate.getDay()];
-        const evtStart = evt.time_start || evt.time_start_end.split('-')[0]?.trim();
-        const evtEnd = evt.time_end || evt.time_start_end.split('-')[1]?.trim();
-
-        if (evtStart && evtEnd) {
-          // Check if any class in timetable overlaps
-          for (const cls of user.academic_timetable || []) {
-            if (cls.day === evtDay) {
-              if (
-                (evtStart >= cls.timeStart && evtStart < cls.timeEnd) ||
-                (evtEnd > cls.timeStart && evtEnd <= cls.timeEnd)
-              ) {
-                return false; // clashes with timetable
-              }
-            }
-          }
+        if (getEventScheduleConflict(evt, user.academic_timetable)) {
+          return false;
         }
       }
 
       return true;
     }).sort((a, b) => {
-      const todayString = todayStr || (typeof window !== 'undefined' ? new Date().toISOString().split('T')[0] : '2026-10-17');
-      const aCompleted = a.status === 'Completed' || a.status === 'Cancelled' || (todayString ? a.date < todayString : false);
-      const bCompleted = b.status === 'Completed' || b.status === 'Cancelled' || (todayString ? b.date < todayString : false);
+      const aCompleted = a.status === 'Completed' || a.status === 'Cancelled' || (todayStr ? a.date < todayStr : false);
+      const bCompleted = b.status === 'Completed' || b.status === 'Cancelled' || (todayStr ? b.date < todayStr : false);
 
       // 1. Ended events NEVER appear before active events (they go to the bottom)
       if (aCompleted && !bCompleted) return 1;
       if (!aCompleted && bCompleted) return -1;
       if (aCompleted && bCompleted) {
-        // For past/ended events, sort most recent first
         return b.date.localeCompare(a.date);
       }
-      
-      // 2. Active Events: Interest mapping prioritization
-      // "For interest mapping, Whatever they select should come before on the explore tab and the others should come after based on the deadline/date of event"
-      const aMatches = doesEventMatchUserInterest(a, userInterests);
-      const bMatches = doesEventMatchUserInterest(b, userInterests);
 
-      if (aMatches && !bMatches) return -1; // Selected interest comes first
-      if (!aMatches && bMatches) return 1;  // Others come after
+      // 2. Personalized ranking: preferences, similar-to-saved events & free timetable slots
+      const scoreA = personalizationMap.get(a.id)?.score ?? 0;
+      const scoreB = personalizationMap.get(b.id)?.score ?? 0;
+      if (scoreA !== scoreB) {
+        return scoreB - scoreA;
+      }
 
-      // 3. Within each group: Order by upcoming deadline or date of event (closest first)
-      const nowMs = typeof window !== 'undefined' ? Date.now() : 0;
-      const tsA = getEventSortTimestamp(a, nowMs);
-      const tsB = getEventSortTimestamp(b, nowMs);
+      // 3. Order by upcoming deadline or date of event (closest first)
+      const tsA = getEventSortTimestamp(a, effectiveNow);
+      const tsB = getEventSortTimestamp(b, effectiveNow);
 
       if (tsA !== tsB) {
         return tsA - tsB;
       }
 
-      // Tie breaker 1: Alphabetical date
       if (a.date !== b.date) {
         return a.date.localeCompare(b.date);
       }
 
-      // Tie breaker 2: Time start
       const timeStartA = a.time_start || (a.time_start_end ? a.time_start_end.split('-')[0].trim() : '');
       const timeStartB = b.time_start || (b.time_start_end ? b.time_start_end.split('-')[0].trim() : '');
       if (timeStartA && timeStartB && timeStartA !== timeStartB) {
@@ -240,7 +209,23 @@ export const ExploreView: React.FC = () => {
 
       return a.event_name.localeCompare(b.event_name);
     });
-  }, [events, searchQuery, selectedCategory, timeFilter, fitsMyScheduleOnly, isAuthenticated, user, userInterests, todayStr, tomorrowStr, savedEventIds, favouriteEventIds, viewMyEventsOnly]);
+  }, [
+    events,
+    isClockReady,
+    clockNowMs,
+    todayStr,
+    tomorrowStr,
+    searchQuery,
+    selectedCategory,
+    timeFilter,
+    fitsMyScheduleOnly,
+    isAuthenticated,
+    user,
+    personalizationMap,
+    favouriteEventIds,
+    viewMyEventsOnly,
+    isUserAuthor,
+  ]);
 
   const handleFitsScheduleToggle = () => {
     if (!isAuthenticated) {
@@ -250,22 +235,29 @@ export const ExploreView: React.FC = () => {
     setFitsMyScheduleOnly(!fitsMyScheduleOnly);
   };
 
-  // Sectioning logic: show interest group & other group when exploring all categories
+  const hasPersonalizationSignals =
+    userInterests.length > 0 || anchorEventIds.length > 0 || (user?.academic_timetable?.length || 0) > 0;
+
+  // Sectioning logic: show tailored matches & more campus events when exploring all categories
   const showInterestSections = 
     selectedCategory === 'All' && 
     !viewMyEventsOnly && 
     timeFilter !== 'Past' && 
-    userInterests.length > 0;
+    hasPersonalizationSignals;
 
   const interestEvents = useMemo(() => {
     if (!showInterestSections) return [];
-    return filteredEvents.filter((evt) => doesEventMatchUserInterest(evt, userInterests));
-  }, [filteredEvents, showInterestSections, userInterests]);
+    return filteredEvents.filter((evt) => {
+      const match = personalizationMap.get(evt.id);
+      return Boolean(match && match.score > 0 && match.reasons.length > 0);
+    });
+  }, [filteredEvents, showInterestSections, personalizationMap]);
 
   const otherEvents = useMemo(() => {
     if (!showInterestSections) return filteredEvents;
-    return filteredEvents.filter((evt) => !doesEventMatchUserInterest(evt, userInterests));
-  }, [filteredEvents, showInterestSections, userInterests]);
+    const tailoredIds = new Set(interestEvents.map((e) => e.id));
+    return filteredEvents.filter((evt) => !tailoredIds.has(evt.id));
+  }, [filteredEvents, showInterestSections, interestEvents]);
 
   return (
     <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 select-none">
@@ -352,7 +344,7 @@ export const ExploreView: React.FC = () => {
           <div>
             <select
               value={timeFilter}
-              onChange={(e) => setTimeFilter(e.target.value as any)}
+              onChange={(e) => setTimeFilter(e.target.value as 'All' | 'Today' | 'Tomorrow' | 'This Week' | 'Past')}
               className="w-full px-3.5 py-2.5 bg-[#181422] border border-white/10 rounded-xl text-xs font-semibold text-white focus:outline-none focus:border-rose-500/60"
             >
               <option value="All">Time: All Upcoming Dates</option>
@@ -419,8 +411,17 @@ export const ExploreView: React.FC = () => {
             {showInterestSections && interestEvents.length > 0 && (
               <span className="inline-flex items-center gap-1.5 text-[10px] bg-amber-950/70 text-amber-300 border border-amber-600/50 px-2 py-0.5 rounded-full font-semibold">
                 <Sparkles className="w-3 h-3 text-amber-400" />
-                <span>Interests prioritized first</span>
+                <span>Prioritized by your interests, similar saved events &amp; timetable</span>
               </span>
+            )}
+            {isAuthenticated && user && (user.academic_timetable?.length || 0) === 0 && (
+              <button
+                type="button"
+                onClick={() => setCurrentTab('profile')}
+                className="text-[11px] text-[#ff758f] hover:text-white underline cursor-pointer"
+              >
+                + Add classes to check timetable clashes
+              </button>
             )}
           </div>
 
@@ -488,30 +489,37 @@ export const ExploreView: React.FC = () => {
                 <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-editorial text-sm sm:text-base font-bold text-amber-100">
-                    Tailored to Your Interests
+                    Tailored to Your Interests &amp; Timetable
                   </span>
-                  <span className="text-xs text-[#a89b87]">
-                    ({userInterests.join(', ')})
-                  </span>
+                  {userInterests.length > 0 && (
+                    <span className="text-xs text-[#a89b87]">
+                      ({userInterests.join(', ')})
+                    </span>
+                  )}
                 </div>
               </div>
               <div className="flex items-center gap-3">
                 <span className="text-[11px] text-amber-300/80 font-mono">
-                  {interestEvents.length} {interestEvents.length === 1 ? 'event' : 'events'} · Earliest deadline first
+                  {interestEvents.length} {interestEvents.length === 1 ? 'event' : 'events'} · Best matches first
                 </span>
                 <button
                   onClick={() => setCurrentTab('profile')}
                   className="text-[11px] text-amber-400 hover:text-amber-200 underline cursor-pointer"
                 >
-                  Edit interests
+                  Edit interests &amp; classes
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Interest-matched event cards */}
+          {/* Interest-matched & similar event cards */}
           {interestEvents.map((evt, idx) => (
-            <EventCard key={evt.id} event={evt} rotationIndex={idx} />
+            <EventCard
+              key={evt.id}
+              event={evt}
+              rotationIndex={idx}
+              recommendationReason={personalizationMap.get(evt.id)?.reasons[0]}
+            />
           ))}
 
           {/* Section 2 Divider: More Campus Events */}

@@ -1,98 +1,153 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useApp } from '@/context/AppContext';
 import { DontForget } from './home/DontForget';
 import { HappeningSoon } from './home/HappeningSoon';
 import { YourWeek } from './home/YourWeek';
 import { EventCard } from './EventCard';
 import { EVENT_CATEGORIES, isEventActive } from '@/lib/constants';
-import { EventCategory } from '@/types';
+import { isEventPublished } from '@/lib/dateUtils';
+import { scoreEventForStudent } from '@/lib/recommendations';
+import { useClientClock } from '@/lib/useClientClock';
 import { 
   Search, 
   Calendar as CalendarIcon, 
   Sparkles, 
-  Compass, 
-  Filter, 
   ChevronRight,
   SlidersHorizontal,
   X
 } from 'lucide-react';
 
 export const HomeView: React.FC = () => {
-  const { events, savedEventIds, favouriteEventIds, goingEventIds, setCurrentTab } = useApp();
+  const {
+    user,
+    isAuthenticated,
+    events,
+    savedEventIds,
+    favouriteEventIds,
+    goingEventIds,
+    setCurrentTab,
+  } = useApp();
+
+  const { isReady: isClockReady, todayStr: clockTodayStr, nowMs: clockNowMs, formattedHeroDate } = useClientClock();
 
   const [selectedQuickCategory, setSelectedQuickCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const [dateFormatted, setDateFormatted] = useState('Wednesday, Oct 7, 2026');
-  const [todayIsoStr, setTodayIsoStr] = useState('');
+  const anchorEventIds = useMemo(
+    () => Array.from(new Set([...savedEventIds, ...goingEventIds, ...favouriteEventIds])),
+    [savedEventIds, goingEventIds, favouriteEventIds]
+  );
 
-  useEffect(() => {
-    const today = new Date();
-    setDateFormatted(
-      today.toLocaleDateString('en-US', {
-        weekday: 'long',
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
+  // Filter featured cards with published-status check + 2-day auto-expiry rule (unless favourited)
+  const publishedEvents = useMemo(() => {
+    const effectiveNow = isClockReady ? clockNowMs : 0;
+    return events.filter((evt) => {
+      if (evt.item_type === 'application') return false;
+      if (effectiveNow === 0) {
+        return evt.status !== 'Scheduled' && !evt.publish_at;
+      }
+      return isEventPublished(evt, effectiveNow);
+    });
+  }, [events, isClockReady, clockNowMs]);
+
+  const displayedEvents = useMemo(() => {
+    return publishedEvents.filter((evt) => {
+      // 2-day auto-expiry rule: remove from discovery collage after 2 days unless favourited
+      if (!isEventActive(evt, favouriteEventIds)) {
+        return false;
+      }
+
+      if (selectedQuickCategory !== 'All') {
+        const eventCats = Array.isArray(evt.categories) && evt.categories.length > 0
+          ? evt.categories
+          : (evt.category ? evt.category.split(',').map((c: string) => c.trim()) : []);
+        const matchCat = eventCats.some((c: string) => c.toLowerCase() === selectedQuickCategory.toLowerCase());
+        if (!matchCat) return false;
+      }
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const match = 
+          evt.event_name.toLowerCase().includes(q) ||
+          evt.organizer.toLowerCase().includes(q) ||
+          evt.venue_zone.toLowerCase().includes(q);
+        if (!match) return false;
+      }
+      return true;
+    }).sort((a, b) => {
+      const todayStr = isClockReady ? clockTodayStr : '';
+      const aCompleted = a.status === 'Completed' || a.status === 'Cancelled' || (todayStr ? a.date < todayStr : false);
+      const bCompleted = b.status === 'Completed' || b.status === 'Cancelled' || (todayStr ? b.date < todayStr : false);
+
+      // 1. Ended events NEVER appear before active events (they go to the bottom)
+      if (aCompleted && !bCompleted) return 1;
+      if (!aCompleted && bCompleted) return -1;
+
+      // 2. When authenticated with preferences, saved events, or timetable, prioritize matched upcoming events
+      if (isAuthenticated && user) {
+        const scoreA = scoreEventForStudent(a, publishedEvents, user, anchorEventIds).score;
+        const scoreB = scoreEventForStudent(b, publishedEvents, user, anchorEventIds).score;
+        if (scoreA !== scoreB) {
+          return scoreB - scoreA;
+        }
+      }
+
+      // 3. Active events in order of when they were posted: recent ones -> old posted
+      const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
+      const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
+      if (timeA && timeB && timeA !== timeB) {
+        return timeB - timeA;
+      }
+
+      const indexA = publishedEvents.indexOf(a);
+      const indexB = publishedEvents.indexOf(b);
+      if (indexA !== -1 && indexB !== -1 && indexA !== indexB) {
+        return indexA - indexB;
+      }
+
+      return b.date.localeCompare(a.date);
+    });
+  }, [
+    publishedEvents,
+    favouriteEventIds,
+    selectedQuickCategory,
+    searchQuery,
+    isClockReady,
+    clockTodayStr,
+    isAuthenticated,
+    user,
+    anchorEventIds,
+  ]);
+
+  const hasPersonalizationSignals = Boolean(
+    isAuthenticated &&
+      user &&
+      ((user.category_preferences?.length || 0) > 0 ||
+        (user.favourite_categories?.length || 0) > 0 ||
+        (user.academic_timetable?.length || 0) > 0 ||
+        anchorEventIds.length > 0)
+  );
+
+  const pickedForYou = useMemo(() => {
+    if (!hasPersonalizationSignals || !user || selectedQuickCategory !== 'All' || searchQuery.trim()) {
+      return [];
+    }
+    const todayStr = isClockReady ? clockTodayStr : '';
+    return publishedEvents
+      .filter((evt) => {
+        if (!isEventActive(evt, favouriteEventIds)) return false;
+        const isOver = evt.status === 'Completed' || evt.status === 'Cancelled' || (todayStr ? evt.date < todayStr : false);
+        return !isOver;
       })
-    );
-    setTodayIsoStr(today.toISOString().split('T')[0]);
-  }, []);
-
-  // Filter featured cards with 2-day auto-expiry rule (or indefinitely if favourited)
-  const displayedEvents = events.filter((evt) => {
-    // Applications strictly belong to the Applications tab, never regular events
-    if (evt.item_type === 'application') {
-      return false;
-    }
-
-    // 2-day auto-expiry rule: remove from discovery collage after 2 days unless favourited
-    if (!isEventActive(evt, favouriteEventIds)) {
-      return false;
-    }
-
-    if (selectedQuickCategory !== 'All') {
-      const eventCats = Array.isArray(evt.categories) && evt.categories.length > 0
-        ? evt.categories
-        : (evt.category ? evt.category.split(',').map((c: string) => c.trim()) : []);
-      const matchCat = eventCats.some((c: string) => c.toLowerCase() === selectedQuickCategory.toLowerCase());
-      if (!matchCat) return false;
-    }
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const match = 
-        evt.event_name.toLowerCase().includes(q) ||
-        evt.organizer.toLowerCase().includes(q) ||
-        evt.venue_zone.toLowerCase().includes(q);
-      if (!match) return false;
-    }
-    return true;
-  }).sort((a, b) => {
-    const todayStr = todayIsoStr || (typeof window !== 'undefined' ? new Date().toISOString().split('T')[0] : '2026-10-17');
-    const aCompleted = a.status === 'Completed' || a.status === 'Cancelled' || (todayStr ? a.date < todayStr : false);
-    const bCompleted = b.status === 'Completed' || b.status === 'Cancelled' || (todayStr ? b.date < todayStr : false);
-
-    // 1. Ended events NEVER appear before active events (they go to the bottom)
-    if (aCompleted && !bCompleted) return 1;
-    if (!aCompleted && bCompleted) return -1;
-    
-    // 2. Active events in order of when they were posted: recent ones -> old posted
-    const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
-    const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
-    if (timeA && timeB && timeA !== timeB) {
-      return timeB - timeA;
-    }
-
-    const indexA = events.indexOf(a);
-    const indexB = events.indexOf(b);
-    if (indexA !== -1 && indexB !== -1 && indexA !== indexB) {
-      return indexA - indexB;
-    }
-
-    return b.date.localeCompare(a.date);
-  });
+      .map((evt) => scoreEventForStudent(evt, publishedEvents, user, anchorEventIds))
+      .filter((match) => match.score > 0 && match.reasons.length > 0)
+      .sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        return a.event.date.localeCompare(b.event.date);
+      })
+      .slice(0, 3);
+  }, [hasPersonalizationSignals, user, selectedQuickCategory, searchQuery, isClockReady, clockTodayStr, publishedEvents, favouriteEventIds, anchorEventIds]);
 
   return (
     <div className="max-w-7xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 select-none">
@@ -105,10 +160,10 @@ export const HomeView: React.FC = () => {
 
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
           <div>
-            {/* Date Pill with Calendar Icon matching Picture 2 */}
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#181119] border border-[#ff2d55]/35 text-xs font-mono tracking-wider uppercase text-[#ff6b81] mb-4 shadow-sm">
+            {/* Date Pill cleanly rendered after client mount */}
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#181119] border border-[#ff2d55]/35 text-xs font-mono tracking-wider uppercase text-[#ff6b81] mb-4 shadow-sm min-h-[26px]">
               <CalendarIcon className="w-3.5 h-3.5 text-[#ff2d55]" />
-              <span>{dateFormatted.toUpperCase()}</span>
+              <span>{formattedHeroDate ? formattedHeroDate.toUpperCase() : 'TODAY AT FLAME'}</span>
             </div>
 
             {/* Bold Expanded Italic Typography matching Picture 2 */}
@@ -203,8 +258,47 @@ export const HomeView: React.FC = () => {
       {/* Priority: Happening Soon (Next 7 Days) */}
       <HappeningSoon eventsProp={displayedEvents} />
 
+      {/* Personalized Picked For You (Preferences, Similar Saved Events & Free Timetable Slots) */}
+      {pickedForYou.length > 0 && (
+        <div className="mb-10 pt-2">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-0.5 bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-black uppercase tracking-wider rounded-full">
+                  Personalized
+                </span>
+                <span className="text-xs text-amber-300/80 font-handwritten text-base">
+                  tuned to your quiz, saved vibes &amp; free class slots
+                </span>
+              </div>
+              <h3 className="font-editorial text-2xl sm:text-3xl font-bold text-white mt-1 flex items-center gap-2">
+                <span>Picked For You</span>
+                <Sparkles className="w-5 h-5 text-amber-400" />
+              </h3>
+            </div>
+            <button
+              onClick={() => setCurrentTab('explore')}
+              className="text-xs font-semibold text-amber-300 hover:text-amber-200 flex items-center gap-1 transition-colors"
+            >
+              <span>See all tailored</span>
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7">
+            {pickedForYou.map((match, idx) => (
+              <EventCard
+                key={match.event.id}
+                event={match.event}
+                rotationIndex={idx}
+                recommendationReason={match.reasons[0]}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Your Week */}
-      <YourWeek eventsProp={events} />
+      <YourWeek eventsProp={publishedEvents} />
 
       {/* Here's everything that's happening */}
       <div className="pt-6 border-t border-white/5">

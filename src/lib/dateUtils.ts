@@ -1,4 +1,93 @@
-import { EventItem } from '@/types';
+import { EventItem, EventStatus } from '@/types';
+
+const DAY_NAMES: readonly ('Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday')[] = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+
+/**
+ * Format a Date object as YYYY-MM-DD using the user's local calendar date
+ * (never shifts backward to UTC yesterday after midnight IST).
+ */
+export function getLocalIsoDate(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Compute YYYY-MM-DD offset by N local calendar days from a reference Date.
+ */
+export function getOffsetLocalIsoDate(offsetDays: number, from: Date = new Date()): string {
+  const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + offsetDays);
+  return getLocalIsoDate(d);
+}
+
+/**
+ * Parse YYYY-MM-DD at local midnight safely across timezones.
+ */
+export function parseLocalDate(dateStr?: string): Date | null {
+  if (!dateStr || typeof dateStr !== 'string') return null;
+  const parts = dateStr.trim().split('-');
+  if (parts.length !== 3) return null;
+  const year = parseInt(parts[0], 10);
+  const month = parseInt(parts[1], 10);
+  const day = parseInt(parts[2], 10);
+  if (isNaN(year) || isNaN(month) || isNaN(day)) return null;
+  const d = new Date(year, month - 1, day);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+/**
+ * Get weekday name ('Monday', 'Tuesday', etc.) from YYYY-MM-DD in local time.
+ */
+export function getLocalWeekdayName(
+  dateStr?: string
+): 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday' | null {
+  const d = parseLocalDate(dateStr);
+  return d ? DAY_NAMES[d.getDay()] : null;
+}
+
+/**
+ * Determine whether a post is live/published at the given timestamp.
+ * Scheduled events remain hidden from students until publish_at is reached.
+ */
+export function isEventPublished(
+  event?: Pick<EventItem, 'publish_at' | 'status'> | null,
+  nowMs: number = Date.now()
+): boolean {
+  if (!event) return false;
+  if (event.publish_at) {
+    const publishMs = new Date(event.publish_at).getTime();
+    if (!isNaN(publishMs)) {
+      return nowMs >= publishMs;
+    }
+  }
+  return event.status !== 'Scheduled';
+}
+
+/**
+ * Compute the effective visible status of an event (automatically promotes
+ * 'Scheduled' to 'Upcoming' once publish_at has arrived).
+ */
+export function getEffectiveEventStatus(
+  event: Pick<EventItem, 'status' | 'publish_at'>,
+  nowMs: number = Date.now()
+): EventStatus {
+  if (!isEventPublished(event, nowMs)) {
+    return 'Scheduled';
+  }
+  if (event.status === 'Scheduled') {
+    return 'Upcoming';
+  }
+  return event.status;
+}
 
 /**
  * Returns formatted date range for an event.

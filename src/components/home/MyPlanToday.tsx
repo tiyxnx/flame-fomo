@@ -1,15 +1,12 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
+import { useClientClock } from '@/lib/useClientClock';
+import { EventItem } from '@/types';
 import { 
-  Calendar, 
-  Clock, 
   MapPin, 
-  BookOpen, 
-  Sparkles, 
   Lock, 
-  CheckCircle2, 
   ChevronRight 
 } from 'lucide-react';
 
@@ -24,7 +21,7 @@ interface TimelineItem {
   originalEventId?: string;
 }
 
-export const MyPlanToday: React.FC<{ eventsProp?: import('@/types').EventItem[] }> = ({ eventsProp }) => {
+export const MyPlanToday: React.FC<{ eventsProp?: EventItem[] }> = ({ eventsProp }) => {
   const { 
     user, 
     isAuthenticated, 
@@ -37,23 +34,13 @@ export const MyPlanToday: React.FC<{ eventsProp?: import('@/types').EventItem[] 
   
   const events = eventsProp || contextEvents;
 
-  const [todayDateString, setTodayDateString] = useState('2026-10-07');
-  const [todayDayName, setTodayDayName] = useState<'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday'>('Wednesday');
+  const { isReady, todayStr: todayDateString, todayDayName } = useClientClock();
   const [isHovered, setIsHovered] = useState(false);
-
-  useEffect(() => {
-    const today = new Date();
-    setTodayDateString(today.toISOString().split('T')[0]);
-    const dayNames: ('Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday')[] = [
-      'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
-    ];
-    setTodayDayName(dayNames[today.getDay()]);
-  }, []);
 
   // If user is authenticated, compile items
   const timelineItems: TimelineItem[] = [];
 
-  if (isAuthenticated && user) {
+  if (isReady && isAuthenticated && user) {
     // 1. Add academic classes for today
     for (const cls of user.academic_timetable || []) {
       if (cls.day === todayDayName) {

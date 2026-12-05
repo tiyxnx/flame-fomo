@@ -1,5 +1,5 @@
 import { EventCategory, VenueZone } from '@/types';
-import { EVENT_CATEGORIES, VENUE_ZONES, VENUE_LOCATIONS_MAP } from './constants';
+import { getLocalIsoDate, getOffsetLocalIsoDate } from './dateUtils';
 
 export interface ParsedAnnouncement {
   eventName?: string;
@@ -33,7 +33,7 @@ export interface ParseResult {
 
 // Clean messy rich-text email pastes (e.g. CSS declarations like p.p1 { ... })
 export function cleanRawText(raw: string): string {
-  let cleaned = raw
+  const cleaned = raw
     // Strip CSS blocks
     .replace(/[a-z0-9_.]+\s*\{[^}]*\}/gi, ' ')
     // Strip HTML tags if any
@@ -230,9 +230,9 @@ export function parseAnnouncement(raw: string): ParseResult {
   
   const dateMatch = text.match(dateRegex);
   if (dateMatch) {
-    let day = dateMatch[1] || dateMatch[5];
-    let monthName = (dateMatch[2] || dateMatch[4] || '').toLowerCase();
-    let year = dateMatch[3] || dateMatch[6] || '2026';
+    const day = dateMatch[1] || dateMatch[5];
+    const monthName = (dateMatch[2] || dateMatch[4] || '').toLowerCase();
+    const year = dateMatch[3] || dateMatch[6] || String(new Date().getFullYear());
 
     if (day && monthName && months[monthName]) {
       const paddedDay = day.padStart(2, '0');
@@ -244,9 +244,9 @@ export function parseAnnouncement(raw: string): ParseResult {
   // If no date found, check "tomorrow" or "today"
   if (!data.date) {
     if (lowerText.includes('today')) {
-      data.date = '2026-10-07';
+      data.date = getLocalIsoDate();
     } else if (lowerText.includes('tomorrow')) {
-      data.date = '2026-10-08';
+      data.date = getOffsetLocalIsoDate(1);
     }
   }
 
@@ -260,7 +260,7 @@ export function parseAnnouncement(raw: string): ParseResult {
     const isAm = clean.includes('am');
     const parts = clean.replace(/[ap]m/g, '').trim().split(':');
     let hours = parseInt(parts[0], 10);
-    let minutes = parts[1] ? parseInt(parts[1], 10) : 0;
+    const minutes = parts[1] ? parseInt(parts[1], 10) : 0;
 
     if (isNaN(hours)) return '17:00';
 
@@ -360,14 +360,14 @@ export function parseAnnouncement(raw: string): ParseResult {
     // Try to extract date from the snippet
     const dDateMatch = dSnippet.match(dateRegex);
     if (dDateMatch) {
-      let dDay = dDateMatch[1] || dDateMatch[5];
-      let dMonth = (dDateMatch[2] || dDateMatch[4] || '').toLowerCase();
-      let dYear = dDateMatch[3] || dDateMatch[6] || '2026';
+      const dDay = dDateMatch[1] || dDateMatch[5];
+      const dMonth = (dDateMatch[2] || dDateMatch[4] || '').toLowerCase();
+      const dYear = dDateMatch[3] || dDateMatch[6] || String(new Date().getFullYear());
       if (dDay && dMonth && months[dMonth]) {
         data.registrationDeadlineDate = `${dYear}-${months[dMonth]}-${dDay.padStart(2, '0')}`;
       }
     } else if (dSnippet.toLowerCase().includes('today')) {
-      data.registrationDeadlineDate = '2026-10-07';
+      data.registrationDeadlineDate = getLocalIsoDate();
     }
 
     // Try to extract time from deadline snippet

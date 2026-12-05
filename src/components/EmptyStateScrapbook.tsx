@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { FREE_WILL_PROMPTS } from '@/lib/constants';
 import { Sparkles, Compass, RefreshCw } from 'lucide-react';
 
@@ -18,13 +18,7 @@ export const EmptyStateScrapbook: React.FC<EmptyStateScrapbookProps> = ({
   subtitle = "No scheduled commitments found for this view.",
   actionButton,
 }) => {
-  const [promptIndex, setPromptIndex] = useState(0);
-
-  useEffect(() => {
-    // Pick random initial prompt
-    const randomIdx = Math.floor(Math.random() * FREE_WILL_PROMPTS.length);
-    setPromptIndex(randomIdx);
-  }, []);
+  const [promptIndex, setPromptIndex] = useState(() => title.length % FREE_WILL_PROMPTS.length);
 
   const handleNextPrompt = () => {
     setPromptIndex((prev) => (prev + 1) % FREE_WILL_PROMPTS.length);

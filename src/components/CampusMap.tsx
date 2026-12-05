@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useApp } from '@/context/AppContext';
+import { getLocalIsoDate } from '@/lib/dateUtils';
 import { 
   ALL_CAMPUS_LOCATIONS, 
   OFFICIAL_CAMPUS_BUILDINGS,
@@ -25,7 +26,6 @@ import {
   ZoomOut, 
   RotateCcw,
   Sparkles,
-  Calendar,
   Layers,
   Footprints,
   Compass,
@@ -43,7 +43,7 @@ export function isEventEnded(evt: EventItem): boolean {
   if (!evt.date) return false;
 
   const now = new Date();
-  const currentIsoDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const currentIsoDate = getLocalIsoDate(now);
 
   if (evt.date < currentIsoDate) return true;
   if (evt.date > currentIsoDate) return false;
@@ -157,45 +157,31 @@ export const CampusMap: React.FC = () => {
     }));
   }, [activePlanEvents]);
 
-  // Selected plan event ID (enables selecting ANY event you are going to)
+  // Selected plan event ID & destination (derived cleanly without useEffect cascades)
   const [selectedPlanEventId, setSelectedPlanEventId] = useState<string | null>(null);
+  const [customDestinationId, setCustomDestinationId] = useState<string | null>(null);
 
-  // Sync selectedPlanEventId when plan items change
-  useEffect(() => {
-    if (planItemsWithLocations.length > 0) {
-      if (!selectedPlanEventId || !planItemsWithLocations.some((p) => p.event.id === selectedPlanEventId)) {
-        setSelectedPlanEventId(planItemsWithLocations[0].event.id);
-      }
-    } else {
-      setSelectedPlanEventId(null);
-    }
-  }, [planItemsWithLocations, selectedPlanEventId]);
-
-  // The actively chosen plan event (or fallback to the first one)
+  // The actively chosen plan event (or fallback to the first active plan item)
   const selectedPlanItem = useMemo(() => {
     if (!planItemsWithLocations.length) return null;
     return planItemsWithLocations.find((p) => p.event.id === selectedPlanEventId) || planItemsWithLocations[0];
   }, [planItemsWithLocations, selectedPlanEventId]);
 
-  // Origin (Where the student is right now) & Destination
+  // Origin (Where the student is right now) & Derived Destination
   const [originLocationId, setOriginLocationId] = useState<string>('other-west-housing');
-  const [destinationLocationId, setDestinationLocationId] = useState<string>(() => {
-    return planItemsWithLocations[0]?.location.id || 'hall-shantiniketan-auditorium';
-  });
+  const destinationLocationId =
+    customDestinationId || selectedPlanItem?.location.id || 'hall-shantiniketan-auditorium';
 
-  // Automatically sync destination when selectedPlanItem changes
-  useEffect(() => {
-    if (selectedPlanItem) {
-      setDestinationLocationId(selectedPlanItem.location.id);
-    }
-  }, [selectedPlanItem?.event.id]);
+  const setDestinationLocationId = (id: string) => {
+    setCustomDestinationId(id);
+  };
 
   // Handle switching plan event
   const handleSelectPlanEvent = (eventId: string) => {
     const item = planItemsWithLocations.find((p) => p.event.id === eventId);
     if (item) {
       setSelectedPlanEventId(item.event.id);
-      setDestinationLocationId(item.location.id);
+      setCustomDestinationId(null);
     }
   };
 

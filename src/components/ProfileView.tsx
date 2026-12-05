@@ -5,21 +5,25 @@ import { useApp } from '@/context/AppContext';
 import { 
   AcademicYear, 
   EventCategory, 
-  ClassScheduleItem, 
-  EventItem 
+  ClassScheduleItem,
+  EventStatus
 } from '@/types';
 import { 
-  ACADEMIC_YEARS, 
   UG_COHORTS,
   BDES_COHORTS,
   PG_COHORTS,
   MSC_COHORTS,
-  EVENT_CATEGORIES 
+  EVENT_CATEGORIES,
+  getEventSavedCount, 
+  getEventGoingCount, 
+  getEventFavouriteCount,
+  isEventCompletedOrDone 
 } from '@/lib/constants';
+import { isEventPublished, getEffectiveEventStatus } from '@/lib/dateUtils';
+import { useClientClock } from '@/lib/useClientClock';
 import { EventCard } from './EventCard';
 import { EmptyStateScrapbook } from './EmptyStateScrapbook';
 import { 
-  User, 
   BookOpen, 
   Bookmark, 
   FileEdit, 
@@ -28,21 +32,16 @@ import {
   Check, 
   Sparkles, 
   Calendar, 
-  Clock, 
+  Clock,
   MapPin,
   Save,
   Edit3,
   MessageSquare,
   Star,
-  CheckCircle2
+  CheckCircle2,
+  Send
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { 
-  getEventSavedCount, 
-  getEventGoingCount, 
-  getEventFavouriteCount,
-  isEventCompletedOrDone 
-} from '@/lib/constants';
 
 export const ProfileView: React.FC = () => {
   const { user, isOnboardingOpen } = useApp();
@@ -65,6 +64,7 @@ const ProfileViewContent: React.FC = () => {
     updateProfile, 
     deleteEvent, 
     updateEvent,
+    publishScheduledEvent,
     openCreateEvent,
     openEditEvent,
     openEventDetail,
@@ -75,9 +75,10 @@ const ProfileViewContent: React.FC = () => {
     isAdmin,
     userRole,
     canCreateEvents,
-    canEditEvent,
+    postedClubs,
     clubName,
   } = useApp();
+  const { nowMs: clockNowMs, isReady: isClockReady } = useClientClock();
 
   const [activeTab, setActiveTab] = useState<'preferences' | 'saved' | 'submitted'>('preferences');
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -325,13 +326,21 @@ const ProfileViewContent: React.FC = () => {
 
           {/* Cohort Selector */}
           <div className="bg-[#131017] border border-[#26202e] rounded-xl p-5 shadow-lg space-y-4">
-            <div>
-              <h3 className="font-editorial text-lg font-bold text-white mb-1">
-                Your Cohort &amp; Program
-              </h3>
-              <p className="text-xs text-[#9d93a8]">
-                Active cohort: <strong className="text-[#ff758f] font-mono">{academicYear}</strong>
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-editorial text-lg font-bold text-white mb-1">
+                  Your Cohort &amp; Program
+                </h3>
+                <p className="text-xs text-[#9d93a8]">
+                  Active cohort: <strong className="text-[#ff758f] font-mono">{academicYear}</strong>
+                </p>
+              </div>
+              <div className="px-3 py-1.5 rounded-full bg-[#181420] border border-[#2b2438] text-[11px] text-[#d6cbdf] flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[#ff2d55]" />
+                <span>
+                  Using <strong>{preferences.length}</strong> {preferences.length === 1 ? 'interest' : 'interests'} &amp; <strong>{timetable.length}</strong> {timetable.length === 1 ? 'class' : 'classes'} to personalize Home &amp; Explore
+                </span>
+              </div>
             </div>
 
             <div className="space-y-3 pt-1">
@@ -492,7 +501,7 @@ const ProfileViewContent: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <select 
                          value={cls.day} 
-                         onChange={e => handleEditChange(cls.id, 'day', e.target.value as any)}
+                         onChange={e => handleEditChange(cls.id, 'day', e.target.value as ClassScheduleItem['day'])}
                          className="p-1.5 text-xs bg-[#0e0c12] border border-[#2b2438] rounded-lg text-white flex-1" 
                       >
                         {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(d => (
@@ -767,13 +776,36 @@ const ProfileViewContent: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 3: Events You've Posted (Creator Dashboard) */}
+      {/* TAB 3: Events You've Posted & Clubs History */}
       {activeTab === 'submitted' && (
-        <div>
+        <div className="space-y-5">
+          {postedClubs.length > 0 && (
+            <div className="p-4 bg-[#181420] border border-[#2b2438] rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#ff758f]">
+                  Saved Clubs &amp; Organizers Posted From This Account
+                </h4>
+                <p className="text-[11px] text-[#9d93a8] mt-0.5">
+                  Automatically remembered across logins whenever you sign back in.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {postedClubs.map((club) => (
+                  <span
+                    key={club}
+                    className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#ff2d55]/15 text-[#ff758f] border border-[#ff2d55]/30"
+                  >
+                    {club}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           {submittedEvents.length === 0 ? (
             <EmptyStateScrapbook
               title="No posted events"
-              subtitle="Events you post will appear here so you can edit them anytime."
+              subtitle="Events you publish or schedule will stay saved here so you can manage or publish them anytime."
               actionButton={{
                 label: "Post an Event",
                 onClick: openCreateEvent,
@@ -782,11 +814,15 @@ const ProfileViewContent: React.FC = () => {
           ) : (
             <div className="space-y-4">
               <div className="flex items-center justify-between text-xs text-neutral-400 px-1">
-                <span>{isAdmin ? 'Manage all campus events' : 'Manage the events you have posted'}</span>
+                <span>{isAdmin ? 'Manage all campus events & scheduled posts' : 'Manage the events you have posted & scheduled'}</span>
                 <span className="text-[#ff758f] font-bold">{submittedEvents.length} {isAdmin ? 'Total Events' : 'Posted'}</span>
               </div>
 
-              {submittedEvents.map((evt) => (
+              {submittedEvents.map((evt) => {
+                const effectiveNow = isClockReady ? clockNowMs : 0;
+                const isPublishedNow = effectiveNow === 0 ? evt.status !== 'Scheduled' : isEventPublished(evt, effectiveNow);
+                const displayStatus = effectiveNow === 0 ? evt.status : getEffectiveEventStatus(evt, effectiveNow);
+                return (
                 <div
                   key={evt.id}
                   className="p-4 bg-[#131017] border border-[#26202e] rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-[#ff2d55]/40 transition-colors shadow-sm"
@@ -812,21 +848,44 @@ const ProfileViewContent: React.FC = () => {
                         <span className="px-2 py-0.5 bg-[#ff2d55]/15 border border-[#ff2d55]/30 text-[#ff758f] text-[10px] font-bold rounded-full uppercase">
                           {evt.category}
                         </span>
-                        <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full uppercase ${
-                          evt.status === 'Cancelled'
+                        <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full uppercase flex items-center gap-1 ${
+                          !isPublishedNow || displayStatus === 'Scheduled'
+                            ? 'bg-amber-950/80 text-amber-200 border border-amber-500/50'
+                            : displayStatus === 'Cancelled'
                             ? 'bg-red-950/80 text-red-200 border border-red-500/50'
-                            : evt.status === 'Registration Closed'
+                            : displayStatus === 'Registration Closed'
                             ? 'bg-[#181420] text-neutral-400 border border-[#2b2438]'
                             : 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/50'
                         }`}>
-                          {evt.status}
+                          {!isPublishedNow && <Clock className="w-2.5 h-2.5" />}
+                          <span>{displayStatus}</span>
                         </span>
+                        {evt.organizer && (
+                          <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-[#181420] text-neutral-300 border border-[#2b2438]">
+                            {evt.organizer}
+                          </span>
+                        )}
                         {evt.registration_fee && (
                           <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-950/90 text-emerald-300 border border-emerald-800">
                             🎟️ {evt.registration_fee}
                           </span>
                         )}
                       </div>
+
+                      {!isPublishedNow && evt.publish_at && (
+                        <p className="text-[11px] text-amber-300 mb-1 flex items-center gap-1">
+                          <Clock className="w-3 h-3 shrink-0" />
+                          <span>
+                            Scheduled to publish on{' '}
+                            {new Date(evt.publish_at).toLocaleString(undefined, {
+                              month: 'short',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </span>
+                        </p>
+                      )}
 
                       <h4 
                         onClick={() => openEventDetail(evt)}
@@ -874,16 +933,27 @@ const ProfileViewContent: React.FC = () => {
 
                   {/* Actions Bar */}
                   <div className="flex flex-wrap items-center gap-2 pt-2 md:pt-0 border-t md:border-t-0 border-[#26202e]">
-                    <select
-                      value={evt.status}
-                      onChange={(e) => updateEvent(evt.id, { status: e.target.value as any })}
-                      className="px-2.5 py-1.5 bg-[#0e0c12] border border-[#2b2438] text-xs text-neutral-200 rounded-lg focus:outline-none"
-                    >
-                      <option value="Upcoming">Upcoming</option>
-                      <option value="Registration Closed">Registration Closed</option>
-                      <option value="Cancelled">Cancelled</option>
-                      <option value="Completed">Completed / Event Closed</option>
-                    </select>
+                    {!isPublishedNow ? (
+                      <button
+                        type="button"
+                        onClick={() => publishScheduledEvent(evt.id)}
+                        className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-neutral-950 rounded-full text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <Send className="w-3 h-3" />
+                        <span>Publish Now</span>
+                      </button>
+                    ) : (
+                      <select
+                        value={displayStatus}
+                        onChange={(e) => updateEvent(evt.id, { status: e.target.value as EventStatus })}
+                        className="px-2.5 py-1.5 bg-[#0e0c12] border border-[#2b2438] text-xs text-neutral-200 rounded-lg focus:outline-none"
+                      >
+                        <option value="Upcoming">Upcoming</option>
+                        <option value="Registration Closed">Registration Closed</option>
+                        <option value="Cancelled">Cancelled</option>
+                        <option value="Completed">Completed / Event Closed</option>
+                      </select>
+                    )}
 
                     <button
                       onClick={() => openEventDetail(evt)}
@@ -930,7 +1000,8 @@ const ProfileViewContent: React.FC = () => {
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

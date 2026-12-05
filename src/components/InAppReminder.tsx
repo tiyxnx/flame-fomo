@@ -1,28 +1,19 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
+import { useClientClock } from '@/lib/useClientClock';
+import { EventItem } from '@/types';
 import { BellRing, X } from 'lucide-react';
 
 export const InAppReminder: React.FC = () => {
   const { user, isAuthenticated, events, goingEventIds, openEventDetail } = useApp();
-  const [currentTime, setCurrentTime] = useState<Date | null>(null);
+  const { isReady, todayStr: todayDateString, minutesSinceMidnight: currentTotalM } = useClientClock();
   const [dismissedItems, setDismissedItems] = useState<string[]>([]);
 
-  useEffect(() => {
-    setCurrentTime(new Date());
-    const timer = setInterval(() => setCurrentTime(new Date()), 60000);
-    return () => clearInterval(timer);
-  }, []);
+  if (!isAuthenticated || !user || !isReady) return null;
 
-  if (!isAuthenticated || !user || !currentTime) return null;
-
-  const todayDateString = currentTime.toISOString().split('T')[0];
-  const currentH = currentTime.getHours();
-  const currentM = currentTime.getMinutes();
-  const currentTotalM = currentH * 60 + currentM;
-
-  let upcomingAlert: any = null;
+  let upcomingAlert: (EventItem & { diffM: number }) | null = null;
 
   for (const goingId of goingEventIds) {
     if (dismissedItems.includes(goingId)) continue;
@@ -33,8 +24,8 @@ export const InAppReminder: React.FC = () => {
       
       const timeMatch = start.match(/(\d+):(\d+)/);
       if (timeMatch) {
-        let h = parseInt(timeMatch[1]);
-        let m = parseInt(timeMatch[2]);
+        let h = parseInt(timeMatch[1], 10);
+        const m = parseInt(timeMatch[2], 10);
         if (start.toLowerCase().includes('pm') && h < 12) h += 12;
         if (start.toLowerCase().includes('am') && h === 12) h = 0;
         

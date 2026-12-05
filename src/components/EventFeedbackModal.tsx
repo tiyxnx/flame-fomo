@@ -91,7 +91,7 @@ const EventFeedbackModalContent: React.FC = () => {
   const eligibility = checkEventReviewEligibility(event, user);
 
   const averageRating = (event.ratings?.length || 0) > 0
-    ? (event.ratings!.reduce((sum: number, r: any) => sum + r.score, 0) / event.ratings!.length).toFixed(1)
+    ? (event.ratings!.reduce((sum: number, r: { email: string; score: number }) => sum + r.score, 0) / event.ratings!.length).toFixed(1)
     : null;
 
   const handleSubmit = (e: React.FormEvent) => {

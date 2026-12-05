@@ -34,11 +34,13 @@ export const SiteFeedbackWidget: React.FC = () => {
   const [email, setEmail] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [feedbackError, setFeedbackError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFeedbackError('');
     if (!message.trim()) {
-      alert('Please enter your feedback or suggestions.');
+      setFeedbackError('Please enter your feedback or suggestions before sending.');
       return;
     }
 
@@ -59,6 +61,7 @@ export const SiteFeedbackWidget: React.FC = () => {
       }, 1600);
     } catch (err) {
       console.error('Error submitting feedback:', err);
+      setFeedbackError('Could not save feedback right now. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -285,6 +288,12 @@ export const SiteFeedbackWidget: React.FC = () => {
                       className="w-full p-2.5 bg-[#191522] border border-white/10 rounded-xl text-xs text-white placeholder:text-neutral-500 focus:outline-none focus:border-rose-500/60"
                     />
                   </div>
+
+                  {feedbackError && (
+                    <div className="p-2.5 bg-red-950/70 border border-red-500/40 rounded-lg text-xs text-red-200 font-medium">
+                      {feedbackError}
+                    </div>
+                  )}
 
                   {/* Submit Button */}
                   <button

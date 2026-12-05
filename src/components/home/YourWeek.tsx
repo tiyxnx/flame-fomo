@@ -1,17 +1,14 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
+import { parseLocalDate } from '@/lib/dateUtils';
+import { useClientClock } from '@/lib/useClientClock';
 import { EventItem } from '@/types';
 import { 
-  Calendar, 
   Clock, 
-  MapPin, 
   ChevronRight, 
-  ChevronLeft, 
-  Sparkles,
-  CheckCircle2,
-  CalendarDays
+  ChevronLeft
 } from 'lucide-react';
 
 interface DayColumnInfo {
@@ -28,27 +25,17 @@ export const YourWeek: React.FC<{ eventsProp?: EventItem[] }> = ({ eventsProp })
     events: contextEvents, 
     goingEventIds, 
     openEventDetail, 
-    setCurrentTab,
-    isAuthenticated,
-    openAuthModal 
+    setCurrentTab
   } = useApp();
   
   const rawEvents = eventsProp || contextEvents;
+  const { isReady, todayStr: todayIsoDate } = useClientClock();
 
   // Week offset: 0 is current week, 1 is next week, -1 is previous week
   const [weekOffset, setWeekOffset] = useState(0);
-  const [baseDate, setBaseDate] = useState<Date>(() => new Date(2026, 9, 18));
-  const [todayIsoDate, setTodayIsoDate] = useState('2026-10-18');
   const [expandedDays, setExpandedDays] = useState<Record<string, boolean>>({});
 
-  useEffect(() => {
-    const today = new Date();
-    setBaseDate(today);
-    const y = today.getFullYear();
-    const m = String(today.getMonth() + 1).padStart(2, '0');
-    const d = String(today.getDate()).padStart(2, '0');
-    setTodayIsoDate(`${y}-${m}-${d}`);
-  }, []);
+  const baseDate = (isReady && parseLocalDate(todayIsoDate)) || new Date(2026, 11, 5);
 
   // ONLY SHOW EVENTS IF THE USER HAS PUT "I'M GOING"
   const myGoingEvents = (rawEvents || []).filter(

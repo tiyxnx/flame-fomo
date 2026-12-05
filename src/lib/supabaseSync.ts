@@ -2,7 +2,11 @@ import { PostgrestError } from '@supabase/supabase-js';
 import { EventItem, UserProfile } from '@/types';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 
-const unsupportedProfileColumns = new Set<string>(['role']);
+const unsupportedProfileColumns = new Set<string>([
+  'role',
+  'posted_events',
+  'posted_clubs',
+]);
 const unsupportedEventColumns = new Set<string>([
   'is_tentative',
   'tentative_note',
@@ -13,6 +17,7 @@ const unsupportedEventColumns = new Set<string>([
   'item_type',
   'has_interview',
   'interview_details',
+  'publish_at',
 ]);
 let siteFeedbackTableUnavailable = false;
 
@@ -105,7 +110,8 @@ function buildEligibilityTags(eventData: Partial<EventItem>): string | undefined
     eventData.has_interview === undefined &&
     eventData.interview_details === undefined &&
     eventData.startDate === undefined &&
-    eventData.endDate === undefined
+    eventData.endDate === undefined &&
+    eventData.publish_at === undefined
   ) {
     return undefined;
   }
@@ -139,6 +145,9 @@ function buildEligibilityTags(eventData: Partial<EventItem>): string | undefined
   }
   if (eventData.endDate !== undefined) {
     replaceTag(/\[END_DATE:\s*[^\]]+\]/g, eventData.endDate ? `[END_DATE: ${eventData.endDate}]` : '');
+  }
+  if (eventData.publish_at !== undefined) {
+    replaceTag(/\[PUBLISH_AT:\s*[^\]]+\]/g, eventData.publish_at ? `[PUBLISH_AT: ${eventData.publish_at}]` : '');
   }
 
   return base || undefined;

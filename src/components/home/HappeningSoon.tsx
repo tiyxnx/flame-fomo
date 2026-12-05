@@ -2,44 +2,27 @@
 
 import React, { useRef } from 'react';
 import { useApp } from '@/context/AppContext';
+import { useClientClock } from '@/lib/useClientClock';
+import { EventItem } from '@/types';
 import { EventCard } from '../EventCard';
 import { ChevronLeft, ChevronRight, Flame } from 'lucide-react';
 
-export const HappeningSoon: React.FC<{ eventsProp?: import('@/types').EventItem[] }> = ({ eventsProp }) => {
+export const HappeningSoon: React.FC<{ eventsProp?: EventItem[] }> = ({ eventsProp }) => {
   const { events: contextEvents, savedEventIds } = useApp();
   const events = eventsProp || contextEvents;
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
-  const [dateRange, setDateRange] = React.useState<{ today: string; sevenDaysLater: string }>({
-    today: '',
-    sevenDaysLater: '',
-  });
-
-  React.useEffect(() => {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
-    const today = `${year}-${month}-${day}`;
-
-    const end = new Date(now);
-    end.setDate(end.getDate() + 7);
-    const endYear = end.getFullYear();
-    const endMonth = String(end.getMonth() + 1).padStart(2, '0');
-    const endDay = String(end.getDate()).padStart(2, '0');
-    const sevenDaysLater = `${endYear}-${endMonth}-${endDay}`;
-
-    setDateRange({ today, sevenDaysLater });
-  }, []);
+  const { isReady, todayStr, sevenDaysLaterStr } = useClientClock();
 
   // Filter events happening in the next 7 days from today's date
   // Order: Saved events first (soonest to latest), followed by other events (soonest to latest)
-  const upcomingEvents = events
-    .filter((e) => {
-      if (e.item_type === 'application') return false;
-      if (e.status === 'Cancelled' || e.status === 'Completed') return false;
-      return e.date >= dateRange.today && e.date <= dateRange.sevenDaysLater;
-    })
+  const upcomingEvents = isReady
+    ? events
+        .filter((e) => {
+          if (e.item_type === 'application') return false;
+          if (e.status === 'Cancelled' || e.status === 'Completed') return false;
+          return e.date >= todayStr && e.date <= sevenDaysLaterStr;
+        })
     .sort((a, b) => {
       const aSaved = savedEventIds.includes(a.id);
       const bSaved = savedEventIds.includes(b.id);
@@ -55,7 +38,8 @@ export const HappeningSoon: React.FC<{ eventsProp?: import('@/types').EventItem[
       const aTime = a.time_start || a.time_start_end || '';
       const bTime = b.time_start || b.time_start_end || '';
       return aTime.localeCompare(bTime);
-    });
+    })
+    : [];
 
   const scroll = (direction: 'left' | 'right') => {
     if (scrollContainerRef.current) {

@@ -10,7 +10,6 @@ import {
   UserProfile 
 } from '@/types';
 import { 
-  ACADEMIC_YEARS, 
   UG_COHORTS,
   BDES_COHORTS,
   PG_COHORTS,
@@ -22,11 +21,9 @@ import {
   ArrowRight, 
   ArrowLeft, 
   Sparkles, 
-  Calendar, 
   Plus, 
   Trash2, 
   BookOpen, 
-  Clock,
   Edit3,
   X
 } from 'lucide-react';
@@ -423,7 +420,7 @@ const OnboardingModalForm: React.FC<OnboardingModalFormProps> = ({
                     <div className="flex items-center gap-2">
                       <select 
                          value={cls.day} 
-                         onChange={e => handleEditChange(cls.id, 'day', e.target.value as any)}
+                         onChange={e => handleEditChange(cls.id, 'day', e.target.value as ClassScheduleItem['day'])}
                          className="p-1.5 text-xs bg-[#0e0c12] border border-[#2b2438] rounded-lg text-white flex-1" 
                       >
                         {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(d => (

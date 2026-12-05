@@ -1,29 +1,30 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
-import { Calendar, ChevronUp, MapPin, CheckCircle2 } from 'lucide-react';
+import { useClientClock } from '@/lib/useClientClock';
+import { Calendar, MapPin } from 'lucide-react';
+
+interface WidgetTimelineItem {
+  id: string;
+  type: 'class' | 'event';
+  title: string;
+  timeStart: string;
+  timeEnd: string;
+  location: string;
+  categoryOrCourse: string;
+  originalEventId?: string;
+}
 
 export const FloatingPlanWidget: React.FC = () => {
-  const { user, isAuthenticated, events, goingEventIds, openEventDetail } = useApp();
+  const { user, isAuthenticated, events, goingEventIds } = useApp();
   const [isHovered, setIsHovered] = useState(false);
-  const [todayDateString, setTodayDateString] = useState('');
-  const [todayDayName, setTodayDayName] = useState<string>('');
-
-  useEffect(() => {
-    const today = new Date();
-    setTodayDateString(today.toISOString().split('T')[0]);
-    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    setTodayDayName(dayNames[today.getDay()]);
-  }, []);
-
-  // Removed early return for unauthenticated users
-  // if (!isAuthenticated || !user) return null;
+  const { isReady, todayStr: todayDateString, todayDayName } = useClientClock();
 
   // Compile timeline items
-  const timelineItems: any[] = [];
+  const timelineItems: WidgetTimelineItem[] = [];
   
-  if (user) {
+  if (isReady && user) {
     for (const cls of user.academic_timetable || []) {
       if (cls.day === todayDayName) {
         timelineItems.push({
@@ -39,21 +40,23 @@ export const FloatingPlanWidget: React.FC = () => {
     }
   }
 
-  for (const goingId of goingEventIds) {
-    const evt = events.find((e) => e.id === goingId);
-    if (evt && evt.date === todayDateString) {
-      const start = evt.time_start || evt.time_start_end.split('-')[0]?.trim() || '18:00';
-      const end = evt.time_end || evt.time_start_end.split('-')[1]?.trim() || '20:00';
-      timelineItems.push({
-        id: evt.id,
-        type: 'event',
-        title: evt.event_name,
-        timeStart: start,
-        timeEnd: end,
-        location: `${evt.venue_zone}${evt.room_specific ? ` · ${evt.room_specific}` : ''}`,
-        categoryOrCourse: evt.category,
-        originalEventId: evt.id,
-      });
+  if (isReady) {
+    for (const goingId of goingEventIds) {
+      const evt = events.find((e) => e.id === goingId);
+      if (evt && evt.date === todayDateString) {
+        const start = evt.time_start || evt.time_start_end.split('-')[0]?.trim() || '18:00';
+        const end = evt.time_end || evt.time_start_end.split('-')[1]?.trim() || '20:00';
+        timelineItems.push({
+          id: evt.id,
+          type: 'event',
+          title: evt.event_name,
+          timeStart: start,
+          timeEnd: end,
+          location: `${evt.venue_zone}${evt.room_specific ? ` · ${evt.room_specific}` : ''}`,
+          categoryOrCourse: evt.category,
+          originalEventId: evt.id,
+        });
+      }
     }
   }
 

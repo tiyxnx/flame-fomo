@@ -2,22 +2,15 @@
 
 import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
-import { EventCard } from './EventCard';
 import { EmptyStateScrapbook } from './EmptyStateScrapbook';
 import { 
-  Calendar, 
   CalendarPlus,
-  Clock, 
   MapPin, 
-  BookOpen, 
   CheckCircle2, 
   Map, 
-  Compass, 
-  Filter,
-  Download,
-  ExternalLink,
-  Sparkles
+  ExternalLink
 } from 'lucide-react';
+import { getLocalWeekdayName } from '@/lib/dateUtils';
 import { getGoogleCalendarUrl, generateIcsSchedule, downloadIcsFile } from '@/lib/googleCalendar';
 
 export const MyPlanView: React.FC = () => {
@@ -33,7 +26,6 @@ export const MyPlanView: React.FC = () => {
   const [syncMessage, setSyncMessage] = useState<string>('');
 
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
   // All events user is going to
   const goingEvents = events.filter((e) => goingEventIds.includes(e.id));
@@ -44,10 +36,7 @@ export const MyPlanView: React.FC = () => {
     const classes = (user?.academic_timetable || []).filter((c) => c.day === day);
 
     // 2. Events on this day
-    const dayEvents = goingEvents.filter((evt) => {
-      const d = new Date(evt.date);
-      return dayNames[d.getDay()] === day;
-    });
+    const dayEvents = goingEvents.filter((evt) => getLocalWeekdayName(evt.date) === day);
 
     return {
       day,

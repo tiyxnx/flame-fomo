@@ -17,11 +17,15 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   going_events JSONB DEFAULT '[]'::jsonb,             -- Event IDs marked as I'm Going
   favourite_events JSONB DEFAULT '[]'::jsonb,         -- Event IDs marked as Favourite (Star)
   favourite_categories JSONB DEFAULT '[]'::jsonb,     -- Starred categories
+  posted_events JSONB DEFAULT '[]'::jsonb,            -- Event IDs posted by club/admin account
+  posted_clubs JSONB DEFAULT '[]'::jsonb,             -- Organizers/clubs posted under by account
   quiz_completed BOOLEAN DEFAULT false,               -- Whether student completed initial 1-time onboarding
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS favourite_events JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS posted_events JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS posted_clubs JSONB DEFAULT '[]'::jsonb;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS quiz_completed BOOLEAN DEFAULT false;
 
 -- 2. Create / update the EVENTS table
@@ -67,6 +71,7 @@ ALTER TABLE public.events ADD COLUMN IF NOT EXISTS going_count INT DEFAULT 0;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS favourite_count INT DEFAULT 0;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS poc_name TEXT;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS poc_number TEXT;
+ALTER TABLE public.events ADD COLUMN IF NOT EXISTS publish_at TIMESTAMP WITH TIME ZONE;
 
 -- 3. Site Feedback Table
 CREATE TABLE IF NOT EXISTS public.site_feedback (

@@ -1,4 +1,4 @@
-import { CampusLocation, CampusRouteResult, CampusRouteStep, OfficialCampusCategory, VenueZone } from '@/types';
+import { CampusLocation, CampusRouteResult, CampusRouteStep, OfficialCampusCategory } from '@/types';
 export type { CampusLocation };
 
 export const FLAME_CAMPUS_CENTER = {

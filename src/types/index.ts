@@ -22,7 +22,7 @@ export type VenueZone =
   | 'Flora & Fauna'
   | 'Shantiniketan/Recreational';
 
-export type EventStatus = 'Upcoming' | 'Registration Closed' | 'Cancelled' | 'Tentative' | 'Completed';
+export type EventStatus = 'Upcoming' | 'Scheduled' | 'Registration Closed' | 'Cancelled' | 'Tentative' | 'Completed';
 
 export interface ClassScheduleItem {
   id: string;
@@ -47,6 +47,8 @@ export interface UserProfile {
   going_events: string[]; // Event IDs marked as "I'm Going"
   favourite_events?: string[]; // Event IDs marked as "Favourite" (Star)
   favourite_categories?: EventCategory[];
+  posted_events?: string[]; // Event IDs posted by this club/admin account
+  posted_clubs?: string[];  // Club/organizer names posted for by this account
   quiz_completed?: boolean;
   created_at?: string;
 }
@@ -81,6 +83,7 @@ export interface EventItem {
   is_tentative?: boolean;
   tentative_note?: string;
   registration_fee?: string; // e.g. "Free" or "₹200" or "₹3,540"
+  publish_at?: string; // ISO timestamp for scheduled posts (goes live automatically at publish_at)
   submitted_by?: string; // user email if UGC
   ratings?: { email: string; score: number }[]; // Array of ratings
   feedback?: EventFeedbackItem[]; // Student reviews & feedback notes

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useApp } from '@/context/AppContext';
-import { AlertTriangle, Clock, Calendar, Check, X } from 'lucide-react';
+import { AlertTriangle, Clock, Check, X } from 'lucide-react';
 
 export const ClashModal: React.FC = () => {
   const { clashInfo, resolveClash } = useApp();
